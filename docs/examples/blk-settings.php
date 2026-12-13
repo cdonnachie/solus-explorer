@@ -174,7 +174,10 @@
             "addresses"     => true,
             "burned"        => true,
             "markets"       => false,       // turn on with load_markets below
-            "mining"        => true,        // blocks 1-10000 were mined; keeps the hashrate view
+            "mining"        => false,       // PoW ended at block 10000 of 6.1M. With this off the
+                                            // overview hashrate tile links to staking/ instead of
+                                            // mining/, and the Blocks list drops its Pool column,
+                                            // which on a PoS chain is a full page of dashes.
             "stats"         => true,
             "masternodes"   => false,       // Blackcoin has none
             "staking"       => true,        // this is the interesting one for a PoS chain

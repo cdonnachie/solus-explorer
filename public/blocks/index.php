@@ -251,7 +251,13 @@
                       <th class="th-sm">Timestamp <?php if (isset($settings["timezone"])) { echo "[".$settings["timezone"]."]";} ?></th>
                       <th class="th-sm">Height</th>
                       <th class="th-sm">Block Hash</th>
+                      <?php /* Pool tags only mean something on a chain that is mined. A pure PoS
+                         chain has no coinbase tag to resolve, so the column would be a
+                         full page of dashes. Gated with the data provider, which must
+                         push the same number of cells or DataTables errors. */ ?>
+                      <?php if (!empty($settings["show_pages"]["mining"])) : ?>
                       <th class="th-sm">Pool</th>
+                      <?php endif; ?>
                       <th class="th-sm">Confirmations</th>
                       <th class="th-sm">Size (kB)</th>
                       <th class="th-sm">TXs</th>
@@ -292,7 +298,7 @@
             },
             "deferRender": true,
             "columnDefs": [ 
-            {"targets": 7, "className": "text-right"},
+            {"targets": <?php echo !empty($settings["show_pages"]["mining"]) ? 7 : 6; ?>, "className": "text-right"},
             {"targets": "_all", "className": " text-center"}
             ]
           });

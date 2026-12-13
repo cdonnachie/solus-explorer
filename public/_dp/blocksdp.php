@@ -101,8 +101,12 @@
           // Hash
           array_push($m,"<a class='blocklist-hash primary-text mr-1' href='".$settings["explorer_address"]."/block/?blockhash=".$blk->_id."' title='Navigate to block $blk->_id'>" .$blk->_id."</a>".$rew_type.$or_tag.$algo_tag);
           // Pool. The name is resolved per row from a map read once per request,
-          // so the column costs one small query however long the page is.
-          array_push($m, ui_poolCell(isset($blk->coinbase_tag) ? $blk->coinbase_tag : ""));
+          // so the column costs one small query however long the page is. Omitted
+          // entirely when the chain is not mined, matching the header in
+          // public/blocks/index.php -- the two must push the same column count.
+          if (!empty($settings["show_pages"]["mining"])) {
+            array_push($m, ui_poolCell(isset($blk->coinbase_tag) ? $blk->coinbase_tag : ""));
+          }
           // Confirmations
           array_push($m,"<span class='blocklist-confirmations badge badge-".$conf_class." h6 mb-0'>".$conf."</span>");
           // Block Size
