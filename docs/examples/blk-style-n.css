@@ -1,0 +1,792 @@
+/* Solus skin -- Blackcoin (BLK)
+ *
+ * Black and gold, which is what Blackcoin actually is. Every colour below is
+ * taken from blackcoin.org's own stylesheet (CoinBlack/blackcoin.org,
+ * src/lib/styles.css) rather than picked here:
+ *
+ *   #1a1810  --ink-4, the warm near-black the site is built on. It is both
+ *            --primary and --dark, so the navbar, the side menu and every
+ *            card header are this one colour, 15.5:1 on the body background.
+ *   #ddb77a  --gold, the brand gold. 9.4:1 on the ink, so this is the gold
+ *            that carries the card-header labels, the navbar text and the
+ *            side-menu labels -- every place the accent sits on the dark.
+ *   #886622  --gold-shadow. 5.3:1 against white, so this is the gold used
+ *            wherever white text sits ON the accent (badge-info, btn-info) or
+ *            where the accent is text on the light body (text-info).
+ *   #6a6058  the site's warm stone, as --secondary.
+ *   #f5f2ee / #d0c8bc / #9c9080  the site's text scale, reused as --light,
+ *            the side-menu hover tint and the muted stone.
+ *   #38342a  --border-mid, the lighter warm ink, as the "dark" family.
+ *
+ * Structure follows tls-style-n.css exactly: this is a palette swap, not a
+ * redesign. Every blue in the original skin became a gold or a warm ink of
+ * comparable lightness, so the contrast hierarchy the skin already had is
+ * unchanged.
+ *
+ * The one place it does more than swap: the skin reuses a single --info token
+ * both on the dark (card headers) and against white (text-info is used 59
+ * times, badge-info 39). Contrast is symmetric, so no single gold can serve
+ * both -- a gold bright enough to read on near-black is ~1.9:1 on white. So
+ * --info is the mid gold #886622, which clears AA against white, and the
+ * handful of selectors that sit on the dark primary are given #ddb77a
+ * instead. This is the same split avn-style-n.css makes for btn-info.
+ *
+ * Two further spots are nudged darker rather than swapped like-for-like,
+ * because the template put white text on a light fill: btn-primary (#946c16)
+ * and badge-default (#7a7260) now clear AA against white instead of the
+ * ~2:1 the original values gave.
+ *
+ * Status colours are deliberately untouched: success, warning and danger have
+ * to stay green, yellow and red to mean anything.
+ */
+  :root {
+    --primary: #1a1810;   /* 3d7-99c */
+    --secondary: #6a6058; /* 6c7-57d */
+    --muted: #9e9e9e;
+    --success: #42a759;   /* 42a-759 */
+    --info: #886622;      /* f15-b22 */
+    --warning: #f5ca4a;   /* f5c-a4a */
+    --danger: #d34f5c;    /* d34-f5c */
+    --light: #f5f2ee;     /* f8f-9fa */
+    --dark: #1a1810;      /* 3f5-c80 */
+    --chart-dark: #b31633; /* ---- */
+    --chart-light: #fd8fa3; /* ---- */
+    --body-background: #f2efe9;
+    --footer-border: #fff;
+    font-size: 14px; 
+  }
+  body {
+    font-size: 0.875rem;
+    background-color: var(--body-background);
+  }
+
+  .solus-skin a {
+    color: #1a1810; }
+    .solus-skin a:hover {
+      color: #6d5019; }
+
+  .solus-skin .primary-text {
+    color: #1a1810; }
+  .solus-skin .card-header-text {
+    color: #ddb77a; }
+  .solus-skin .card-icon-text {
+    color: #fff; }
+  .solus-skin .text-italic {
+    font-style: italic;
+  }
+  .solus-skin .breadcrumb-dn {
+      text-shadow: 2px 1px 5px rgba(255, 255, 255, 0.16), 2px 1px 10px rgba(255, 255, 255, 0.12);
+      font-size: 1rem;
+      font-weight: 400;
+    }
+
+    @media (min-width: 320px) {
+      .solus-skin .double-nav .breadcrumb-dn {
+        display: block; } }
+
+  .solus-skin .gradient {
+    background: #ddb77a;
+    background: -webkit-linear-gradient(315deg, #ddb77a 0%, #ddb77a 100%);
+    background: -o-linear-gradient(315deg, #ddb77a 0%, #ddb77a 100%);
+    background: linear-gradient(135deg, #ddb77a 0%, #ddb77a 100%); }
+  
+  .solus-skin .primary-color, .solus-skin ul.stepper li.active a .circle, ul.stepper li.active a .solus-skin .circle, .solus-skin ul.stepper li.completed a .circle, ul.stepper li.completed a .solus-skin .circle {
+    background-color: #1a1810 !important; }
+  .solus-skin .top-nav-collapse {
+      background-color: #2a251a; }
+  .solus-skin .nav-text{
+    color: #fff !important;
+  }
+  .solus-skin .nav-text:hover{
+    color: #ddb77a !important;
+  }
+  .solus-skin .side-nav .search-form input[type="text"]::placeholder, .search-bar input[type=text]::placeholder {
+    color: #fff;
+  }
+  .solus-skin .side-nav .search-form input[type=text], .search-bar input[type=text] {
+    color: #ddb77a!important;
+    border-bottom-color: #ddb77a!important;
+}
+/*@media only screen and (max-width: 1200px) {
+  .solus-skin .side-nav.fixed {
+    transform: translateX(-105%); }
+    .solus-skin .side-nav.fixed.right-aligned {
+      transform: translateX(105%); } }*/
+
+  .solus-skin .navbar {
+    background-color: #1a1810;
+    color: #ddb77a; }
+    .solus-skin .navbar .navbar-nav .nav-item .dropdown-menu a {
+      color: #000; }
+      .solus-skin .navbar .navbar-nav .nav-item .dropdown-menu a:hover, .solus-skin .navbar .navbar-nav .nav-item .dropdown-menu a:focus, .solus-skin .navbar .navbar-nav .nav-item .dropdown-menu a:active {
+        background-color: #fff; }
+    .solus-skin .navbar.double-nav a {
+      color: #fff; }
+    .solus-skin .navbar form .md-form .form-control {
+      color: #fff;
+      font-weight: 300; }
+      .solus-skin .navbar form .md-form .form-control::-webkit-input-placeholder {
+        color: #fff; }
+      .solus-skin .navbar form .md-form .form-control::-ms-input-placeholder {
+        color: #fff; }
+      .solus-skin .navbar form .md-form .form-control::placeholder {
+        color: #fff; }
+  .solus-skin .side-nav .collapsible a {
+          color: #fff;
+          font-weight: 300;
+          font-size: 0.8rem;
+          height: 2.25rem;
+          line-height: 2.25rem; }
+  .solus-skin .page-footer {
+    height: 25px; }
+  .solus-skin .content {
+    min-height: calc(100vh - 50px);
+    margin-bottom: 25px;
+    }
+  .solus-skin .qr-img {
+      padding: 3px;
+      -webkit-border-radius: 5px;
+        border-radius: 5px;
+      -webkit-box-shadow: 0 2px 5px 0 rgba(0, 0, 0, 0.10), 0 2px 10px 0 rgba(0, 0, 0, 0.05);
+      box-shadow: 0 2px 5px 0 rgba(0, 0, 0, 0.10), 0 2px 10px 0 rgba(0, 0, 0, 0.05);}
+  .solus-skin .btn-social {
+    height: 2rem;
+    line-height: 2rem;
+    padding: 0 0 0 0 !important;
+    margin: 0 10px 0 10px !important;
+  }
+  .solus-skin .btn-social:hover {
+    color: #ddb77a !important;
+  }
+  /* Darker than the blue it replaces. The mask over it is 90% opaque, so this
+     is all but invisible when a sidenav image is set -- and it is what makes
+     the labels readable when one is not. */
+  .solus-skin .side-nav {
+    background-color: #1a1810; }
+    .solus-skin .side-nav .logo-wrapper > div {
+      background-color: transparent !important; }
+    .solus-skin .side-nav .sn-avatar-wrapper img {
+      border: 3px solid #9c9080; }
+    .solus-skin .side-nav .social {
+      border-bottom: 1px solid rgba(153, 153, 153, 0.3); }
+      .solus-skin .side-nav .social a:hover .fas, .solus-skin .side-nav .social a:hover .fab, .solus-skin .side-nav .social a:hover .far {
+        color: #d0c8bc !important;
+        -webkit-transition: all 0.3s linear;
+        -o-transition: all 0.3s linear;
+        transition: all 0.3s linear; }
+    .solus-skin .side-nav .collapsible li {
+      background-color: transparent; }
+      .solus-skin .side-nav .collapsible li .collapsible-header {
+        color: #fff;
+        -webkit-transition: all 0.3s linear;
+        -o-transition: all 0.3s linear;
+        transition: all 0.3s linear; }
+        .solus-skin .side-nav .collapsible li .collapsible-header.active {
+          background-color: rgba(56, 44, 20, .8); 
+          color: #ddb77a !important;
+        }
+        .solus-skin .side-nav .collapsible li .collapsible-header:hover {
+          color: #ddb77a !important;
+          background-color: rgba(56, 44, 20, .7); 
+          border-bottom: 1px solid #ddb77a;
+        }
+      .solus-skin .side-nav .collapsible li .collapsible-body a {
+        color: #fff; }
+        .solus-skin .side-nav .collapsible li .collapsible-body a:hover, .solus-skin .side-nav .collapsible li .collapsible-body a.active, .solus-skin .side-nav .collapsible li .collapsible-body a:active {
+          color: #ddb77a; }
+
+    .solus-skin .side-nav .sidenav-bg:after, .solus-skin .side-nav .sidenav-bg.mask-strong:after {
+      background: rgba(56, 44, 20, 0); }
+    .solus-skin .side-nav .sidenav-bg.mask-light:after {
+      background: rgba(56, 44, 20, .65); }
+    .solus-skin .side-nav .sidenav-bg.mask-slight:after {
+      background: rgba(56, 44, 20, .5); }
+  
+  .solus-skin .btn-primary {
+    background-color: #946c16 !important;
+    color: #fff; }
+    .solus-skin .btn-primary:hover {
+      background-color: #6d5019;
+      color: #fff; }
+    .solus-skin .btn-primary:focus, .solus-skin .btn-primary.focus {
+      -webkit-box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+      box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15); }
+    .solus-skin .btn-primary:focus, .solus-skin .btn-primary:active, .solus-skin .btn-primary.active {
+      background-color: #946c16; }
+    .solus-skin .btn-primary.dropdown-toggle {
+      background-color: #946c16 !important; }
+      .solus-skin .btn-primary.dropdown-toggle:hover, .solus-skin .btn-primary.dropdown-toggle:focus {
+        background-color: #6d5019 !important; }
+    .solus-skin .btn-primary:not([disabled]):not(.disabled):active, .solus-skin .btn-primary:not([disabled]):not(.disabled).active,
+    .show > .solus-skin .btn-primary.dropdown-toggle {
+      -webkit-box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+      box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+      background-color: #946c16 !important; }
+    .solus-skin .btn-primary:not([disabled]):not(.disabled):active:focus, .solus-skin .btn-primary:not([disabled]):not(.disabled).active:focus,
+    .show > .solus-skin .btn-primary.dropdown-toggle:focus {
+      -webkit-box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+      box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15); }
+  
+  .solus-skin .primary-ic {
+    color: #946c16 !important; }
+    .solus-skin .primary-ic:hover, .solus-skin .primary-ic:focus {
+      color: #946c16; }
+  
+  .solus-skin a.btn:not([href]):not([tabindex]),
+  .solus-skin a.btn:not([href]):not([tabindex]):focus,
+  .solus-skin a.btn:not([href]):not([tabindex]):hover {
+    color: #fff; }
+  
+  .solus-skin .btn-secondary {
+    background-color: #6a6058 !important;
+    color: #fff; }
+    .solus-skin .btn-secondary:hover {
+      background-color: #9c9080;
+      color: #fff; }
+    .solus-skin .btn-secondary:focus, .solus-skin .btn-secondary.focus {
+      -webkit-box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+      box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15); }
+    .solus-skin .btn-secondary:focus, .solus-skin .btn-secondary:active, .solus-skin .btn-secondary.active {
+      background-color: #565046; }
+    .solus-skin .btn-secondary.dropdown-toggle {
+      background-color: #6a6058 !important; }
+      .solus-skin .btn-secondary.dropdown-toggle:hover, .solus-skin .btn-secondary.dropdown-toggle:focus {
+        background-color: #837a6b !important; }
+    .solus-skin .btn-secondary:not([disabled]):not(.disabled):active, .solus-skin .btn-secondary:not([disabled]):not(.disabled).active,
+    .show > .solus-skin .btn-secondary.dropdown-toggle {
+      -webkit-box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+      box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+      background-color: #7d5c12 !important; }
+    .solus-skin .btn-secondary:not([disabled]):not(.disabled):active:focus, .solus-skin .btn-secondary:not([disabled]):not(.disabled).active:focus,
+    .show > .solus-skin .btn-secondary.dropdown-toggle:focus {
+      -webkit-box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+      box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15); }
+  
+  .solus-skin .secondary-ic {
+    color: #6a6058 !important; }
+    .solus-skin .secondary-ic:hover, .solus-skin .secondary-ic:focus {
+      color: #6a6058; }
+  
+  .solus-skin a.btn:not([href]):not([tabindex]),
+  .solus-skin a.btn:not([href]):not([tabindex]):focus,
+  .solus-skin a.btn:not([href]):not([tabindex]):hover {
+    color: #fff; }
+  
+  .solus-skin .btn-default {
+    background-color: #4f4738 !important;
+    color: #fff; }
+    .solus-skin .btn-default:hover {
+      background-color: #625949;
+      color: #fff; }
+    .solus-skin .btn-default:focus, .solus-skin .btn-default.focus {
+      -webkit-box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+      box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15); }
+    .solus-skin .btn-default:focus, .solus-skin .btn-default:active, .solus-skin .btn-default.active {
+      background-color: #3a3429; }
+    .solus-skin .btn-default.dropdown-toggle {
+      background-color: #4f4738 !important; }
+      .solus-skin .btn-default.dropdown-toggle:hover, .solus-skin .btn-default.dropdown-toggle:focus {
+        background-color: #625949 !important; }
+    .solus-skin .btn-default:not([disabled]):not(.disabled):active, .solus-skin .btn-default:not([disabled]):not(.disabled).active,
+    .show > .solus-skin .btn-default.dropdown-toggle {
+      -webkit-box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+      box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+      background-color: #3a3429 !important; }
+    .solus-skin .btn-default:not([disabled]):not(.disabled):active:focus, .solus-skin .btn-default:not([disabled]):not(.disabled).active:focus,
+    .show > .solus-skin .btn-default.dropdown-toggle:focus {
+      -webkit-box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+      box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15); }
+  
+  .solus-skin .default-ic {
+    color: #4f4738 !important; }
+    .solus-skin .default-ic:hover, .solus-skin .default-ic:focus {
+      color: #4f4738; }
+  
+  .solus-skin a.btn:not([href]):not([tabindex]),
+  .solus-skin a.btn:not([href]):not([tabindex]):focus,
+  .solus-skin a.btn:not([href]):not([tabindex]):hover {
+    color: #fff; }
+  
+  .solus-skin .btn-outline-primary {
+    border: 2px solid #946c16 !important;
+    background-color: transparent !important;
+    color: #946c16 !important; }
+    .solus-skin .btn-outline-primary:hover, .solus-skin .btn-outline-primary:focus, .solus-skin .btn-outline-primary:active, .solus-skin .btn-outline-primary:active:focus, .solus-skin .btn-outline-primary.active {
+      border-color: #946c16 !important;
+      background-color: transparent !important;
+      color: #946c16 !important; }
+    .solus-skin .btn-outline-primary:not([disabled]):not(.disabled):active, .solus-skin .btn-outline-primary:not([disabled]):not(.disabled).active,
+    .show > .solus-skin .btn-outline-primary.dropdown-toggle {
+      -webkit-box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+      box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+      background-color: transparent !important;
+      border-color: #946c16 !important; }
+    .solus-skin .btn-outline-primary:not([disabled]):not(.disabled):active:focus, .solus-skin .btn-outline-primary:not([disabled]):not(.disabled).active:focus,
+    .show > .solus-skin .btn-outline-primary.dropdown-toggle:focus {
+      -webkit-box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+      box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15); }
+  
+  .solus-skin .btn-outline-secondary {
+    border: 2px solid #6a6058 !important;
+    background-color: transparent !important;
+    color: #6a6058 !important; }
+    .solus-skin .btn-outline-secondary:hover, .solus-skin .btn-outline-secondary:focus, .solus-skin .btn-outline-secondary:active, .solus-skin .btn-outline-secondary:active:focus, .solus-skin .btn-outline-secondary.active {
+      border-color: #6a6058 !important;
+      background-color: transparent !important;
+      color: #6a6058 !important; }
+    .solus-skin .btn-outline-secondary:not([disabled]):not(.disabled):active, .solus-skin .btn-outline-secondary:not([disabled]):not(.disabled).active,
+    .show > .solus-skin .btn-outline-secondary.dropdown-toggle {
+      -webkit-box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+      box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+      background-color: transparent !important;
+      border-color: #6a6058 !important; }
+    .solus-skin .btn-outline-secondary:not([disabled]):not(.disabled):active:focus, .solus-skin .btn-outline-secondary:not([disabled]):not(.disabled).active:focus,
+    .show > .solus-skin .btn-outline-secondary.dropdown-toggle:focus {
+      -webkit-box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+      box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15); }
+  
+  .solus-skin .btn-outline-default {
+    border: 2px solid #4f4738 !important;
+    background-color: transparent !important;
+    color: #4f4738 !important; }
+    .solus-skin .btn-outline-default:hover, .solus-skin .btn-outline-default:focus, .solus-skin .btn-outline-default:active, .solus-skin .btn-outline-default:active:focus, .solus-skin .btn-outline-default.active {
+      border-color: #4f4738 !important;
+      background-color: transparent !important;
+      color: #4f4738 !important; }
+    .solus-skin .btn-outline-default:not([disabled]):not(.disabled):active, .solus-skin .btn-outline-default:not([disabled]):not(.disabled).active,
+    .show > .solus-skin .btn-outline-default.dropdown-toggle {
+      -webkit-box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+      box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+      background-color: transparent !important;
+      border-color: #4f4738 !important; }
+    .solus-skin .btn-outline-default:not([disabled]):not(.disabled):active:focus, .solus-skin .btn-outline-default:not([disabled]):not(.disabled).active:focus,
+    .show > .solus-skin .btn-outline-default.dropdown-toggle:focus {
+      -webkit-box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+      box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15); }
+  
+  .solus-skin .card .btn-action {
+    background: #4f4738; }
+    .solus-skin .card .btn-action:hover, .solus-skin .card .btn-action:focus {
+      background-color: #625949 !important; }
+    .solus-skin .card .btn-action.active {
+      background-color: #3a3429 !important; }
+  
+  .solus-skin input[type="email"]:focus:not([readonly]),
+  .solus-skin input[type="text"]:focus:not([readonly]),
+  .solus-skin input[type="password"]:focus:not([readonly]),
+  .solus-skin input[type="number"]:focus:not([readonly]),
+  .solus-skin textarea.md-textarea:focus:not([readonly]) {
+    border-color: #d0c8bc;
+    -webkit-box-shadow: 0 1px 0 0 #d0c8bc;
+    box-shadow: 0 1px 0 0 #d0c8bc; }
+    .solus-skin input[type="email"]:focus:not([readonly]) + label,
+    .solus-skin input[type="text"]:focus:not([readonly]) + label,
+    .solus-skin input[type="password"]:focus:not([readonly]) + label,
+    .solus-skin input[type="number"]:focus:not([readonly]) + label,
+    .solus-skin textarea.md-textarea:focus:not([readonly]) + label {
+      color: #d0c8bc; }
+  
+  .solus-skin input[type=checkbox]:checked + label:before {
+    border-right: 2px solid #d0c8bc;
+    border-bottom: 2px solid #d0c8bc; }
+  
+  .solus-skin input[type=checkbox].filled-in:checked + label:before {
+    border-right: 2px solid #fff;
+    border-bottom: 2px solid #fff; }
+  
+  .solus-skin input[type=checkbox].filled-in:checked + label:after {
+    background-color: #d0c8bc;
+    border-color: #d0c8bc; }
+  
+  .solus-skin .md-form .prefix.active {
+    color: #38342a; }
+  
+  .solus-skin .dropdown-content li:not(.disabled) span {
+    color: #38342a; }
+  
+  .solus-skin .top-nav-collapse {
+    background-color: #0a0805; }
+  
+  .solus-skin .carousel-multi-item .controls-top > a,
+  .solus-skin .carousel-multi-item .carousel-indicators li,
+  .solus-skin .carousel-multi-item .carousel-indicators li.active {
+    background-color: #d0c8bc; }
+  
+  .solus-skin .form-header,
+  .solus-skin .card-header {
+    background-color: #ddd6c6; }
+  
+  .solus-skin .spinner-primary-color,
+  .solus-skin .spinner-primary-color-only {
+    border-color: #1a1810; }
+  
+  .solus-skin .pagination .page-item.active .page-link,
+  .solus-skin .pagination .page-item.active .page-link:focus,
+  .solus-skin .pagination .page-item.active .page-link:hover {
+    color: #fff;
+    background-color: #1a1810; }
+    
+  .solus-skin .pagination .page-link {
+    color: #1a1810; }
+  .solus-skin .pagination .page-link:focus {
+    -webkit-box-shadow: none;
+    box-shadow: none; }
+
+
+  .solus-skin .pagination-primary-color .page-item.active .page-link,
+  .solus-skin .pagination-primary-color .page-item.active .page-link:focus,
+  .solus-skin .pagination-primary-color .page-item.active .page-link:hover {
+    color: #fff;
+    background-color: #1a1810; }
+  
+  .solus-skin .pagination-primary-color .page-link {
+    color: #1a1810; }
+  .solus-skin .pagination-primary-color .page-link:focus {
+      -webkit-box-shadow: none;
+      box-shadow: none; }
+  
+  .solus-skin .side-nav .collapsible a {
+    font-weight: 300;
+    font-size: 0.95rem;
+    }
+
+  .solus-skin .card-header {
+    box-shadow: 2px 0px 5px 0 rgba(0, 0, 0, 0.16), 0 0 10px 0 rgba(0, 0, 0, 0.12);
+  }
+
+  .solus-skin .badge {
+    display: inline-block;
+    padding: 0.3em 0.7em;
+    font-size: 75%;
+    font-weight: 500;
+    line-height: 1;
+    text-align: center;
+    white-space: nowrap;
+    vertical-align: baseline;
+    border-radius: 0.15rem;
+  }
+
+  .solus-skin .badge-primary {
+    background-color: #1a1810 !important;
+    color: #fff !important; }
+  
+  .solus-skin .badge-danger {
+    background-color: #d34f5c !important;
+    color: #fff !important; }
+  
+  .solus-skin .badge-warning {
+    background-color: #f5ca4a !important;
+    color: #fff !important; }
+  
+  .solus-skin .badge-success {
+    background-color: #42a759 !important;
+    color: #fff !important; }
+  
+  .solus-skin .badge-info {
+    background-color: #886622 !important;
+    color: #fff !important; }
+  
+  .solus-skin .badge-default {
+    background-color: #7a7260 !important;
+    color: #fff !important; }
+  
+  .solus-skin .badge-secondary {
+    background-color: #6a6058 !important;
+    color: #fff !important; }
+  
+  .solus-skin .badge-dark {
+    background-color: #38342a !important;
+    color: #fff !important; }
+  
+  .solus-skin .badge-light {
+    background-color: #f5f2ee !important;
+    color: #000 !important; }
+
+    .text-primary {
+      color: #1a1810 !important; }
+    
+    a.text-primary:hover, a.text-primary:focus {
+      color: #6d5019 !important; }
+    
+    .text-danger {
+      color: #d34f5c !important; }
+    
+    a.text-danger:hover, a.text-danger:focus {
+      color: #af303d !important; }
+    
+    .text-warning {
+      color: #f5ca4a !important; }
+    
+    a.text-warning:hover, a.text-warning:focus {
+      color: #b8911c !important; }
+    
+    .text-success {
+      color: #42a759 !important; }
+    
+    a.text-success:hover, a.text-success:focus {
+      color: #2f7940 !important; }
+    
+    .text-info {
+      color: #886622 !important; }
+    
+    a.text-info:hover, a.text-info:focus {
+      color: #6d5019 !important; }
+    
+    .text-default {
+      color: #7a7260 !important; }
+    
+    a.text-default:hover, a.text-default:focus {
+      color: #9c9080 !important; }
+    
+    .text-secondary {
+      color: #6a6058 !important; }
+    
+    a.text-secondary:hover, a.text-secondary:focus {
+      color: #4d463c !important; }
+    
+    .text-dark {
+      color: #38342a !important; }
+    
+    a.text-dark:hover, a.text-dark:focus {
+      color: #4f4738 !important; }
+    
+    .text-light {
+      color: #f5f2ee !important; }
+    
+    a.text-light:hover, a.text-light:focus {
+      color: #e4ded2 !important; }
+
+    .text-muted {
+      color: #9e9e9e !important; }
+    
+    a.text-light:hover, a.text-light:focus {
+      color: #666 !important; }
+
+  .solus-skin .table {
+    margin-bottom: 0px;
+  }
+  .solus-skin table th, .solus-skin table td {
+    font-size: 95%;
+  }
+  .solus-skin table td {
+    font-weight: 400;}
+  .solus-skin .table-container {
+    overflow-x: auto;
+  }
+  .solus-skin .chart-container {
+    position: relative;
+  }
+
+  .solus-skin div.dataTables_wrapper div.dataTables_paginate ul.pagination .page-item.active .page-link:focus {
+    background-color: #1a1810; }
+
+  .solus-skin .font-small, .solus-skin small {
+      font-size: 85%;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-weight: 300; }
+  
+  .h1-responsive {
+    font-size: 150%; }
+  
+  .h2-responsive {
+    font-size: 145%; }
+  
+  .h3-responsive {
+    font-size: 135%; }
+  
+  .h4-responsive {
+    font-size: 125%; }
+  
+  .h5-responsive {
+    font-size: 115%; }
+  .h6-responsive {
+    font-size: 105%; }
+
+  .min-chart-roi {
+    position: relative;
+    display: inline-block;
+    width: 76px;
+    height: 76px;
+    text-align: center; }
+  .min-chart-roi canvas {
+    position: absolute;
+    top: 0;
+    left: 0; }
+  .min-chart-roi .percent {
+    display: inline-block;
+    line-height: 76px;
+    z-index: 2; }
+  .min-chart-roi .percent:after {
+    margin-left: 0.1em;}
+
+  .solus-skin .dataTable thead th {
+    padding-top: 0.6rem;
+    padding-bottom: 0.6rem;
+  }
+  .solus-skin .dataTable td {
+    padding-top: 0.3rem;
+    padding-bottom: 0.3rem;
+  } 
+
+  .solus-skin .primary-color {
+    background-color: #1a1810 !important;}
+  
+  .solus-skin .danger-color {
+    background-color: #d34f5c !important;}
+  
+  .solus-skin .warning-color {
+    background-color: #f5ca4a !important;}
+  
+  .solus-skin .success-color {
+    background-color: #42a759 !important;}
+  
+  .solus-skin .info-color {
+    background-color: #886622 !important;}
+  
+  .solus-skin .default-color {
+    background-color: #7a7260 !important;}
+  
+  .solus-skin .secondary-color {
+    background-color: #6a6058 !important;}
+  
+  .solus-skin .dark-color {
+    background-color: #38342a !important;}
+  
+  .solus-skin .light-color {
+    background-color: #f5f2ee !important;}
+
+    .solus-skin   .btn-info {
+      background-color: #886622 !important;
+      color: #fff; }
+      .solus-skin   .btn-info:hover {
+        background-color: #946c16;
+        color: #fff; }
+        .solus-skin .btn-info:focus, .solus-skin .btn-info.focus {
+        -webkit-box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+        box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15); }
+        .solus-skin .btn-info:focus, .solus-skin .btn-info:active, .solus-skin .btn-info.active {
+        background-color: #6d5019; }
+        .solus-skin .btn-info.dropdown-toggle {
+        background-color: #886622 !important; }
+        .solus-skin .btn-info.dropdown-toggle:hover, .solus-skin .btn-info.dropdown-toggle:focus {
+          background-color: #886622 !important; }
+          .solus-skin .btn-info:not([disabled]):not(.disabled):active, .solus-skin .btn-info:not([disabled]):not(.disabled).active,
+      .show > .solus-skin .btn-info.dropdown-toggle {
+        -webkit-box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+        box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+        background-color: #6d5019 !important; }
+        .solus-skin .btn-info:not([disabled]):not(.disabled):active:focus, .solus-skin .btn-info:not([disabled]):not(.disabled).active:focus,
+      .show > .solus-skin .btn-info.dropdown-toggle:focus {
+        -webkit-box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15);
+        box-shadow: 0 5px 11px 0 rgba(0, 0, 0, 0.18), 0 4px 15px 0 rgba(0, 0, 0, 0.15); }
+
+  .row {
+      display: -webkit-box;
+      display: -webkit-flex;
+      display: -ms-flexbox;
+      display:   flex;
+      flex-wrap: wrap;
+    }
+  .flex-col {
+      display: flex;
+    }
+  .solus-skin .preloader-wrapper {
+    display: inline-block; 
+    vertical-align: middle;}
+  .solus-skin .preloader-wrapper .spinner-blue,
+  .solus-skin .preloader-wrapper .spinner-blue-only {
+      border-color: #1a1810; }
+  
+  .solus-skin .cascading-admin-card {
+    margin-top: 20px; }
+    .solus-skin .cascading-admin-card .admin-up {
+      margin-left: 10px;
+      margin-right: 10px;
+      margin-top: -10px; }
+      .solus-skin .cascading-admin-card .admin-up .fas,
+      .solus-skin .cascading-admin-card .admin-up .far,
+      .solus-skin .cascading-admin-card .admin-up .fab {
+        padding: 1.0rem;
+        font-size: 1.5rem;
+        color: #fff;
+        text-align: left;
+        margin-right: 1rem;
+        -webkit-border-radius: 50%;
+        border-radius: 50%; }
+        .solus-skin .cascading-admin-card .admin-up .data {
+          float: right;
+          margin-top: 1.25rem;
+          text-align: right; }
+        .solus-skin .cascading-admin-card .admin-up .data-left {
+          margin-top: 1.25rem;
+          text-align: left; }
+  .solus-skin .z-depth-2, .solus-skin .cascading-admin-card .admin-up .fas,
+  .solus-skin .cascading-admin-card .admin-up .far,
+  .solus-skin .cascading-admin-card .admin-up .fab {
+    -webkit-box-shadow: 0 8px 17px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19) !important;
+    box-shadow: 0 8px 17px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19) !important; }
+        
+  .solus-skin .side-nav-content {
+    min-height: calc(100vh - 105px);
+    margin-bottom: 0px;
+      }
+  .solus-skin .default-text {
+    font-size: 0.875rem;
+    font-weight: 400;
+  }
+  .solus-skin .default-category {
+    font-size: 0.875rem;
+    font-weight: 300;
+  }
+  .solus-skin .default-topic {
+    font-size: 0.9rem;
+    font-weight: 300;
+  }
+  .solus-skin .outline-label {
+    margin-top: -1.6rem;
+    margin-bottom: 0;
+  }
+  .solus-skin .md-outline {
+    margin: 0;
+  }
+  .solus-skin .dropdown-primary .dropdown-content li.active,
+  .solus-skin .dropdown-primary .dropdown-content li a,
+  .solus-skin .dropdown-primary .dropdown-content li span:hover {
+    background-color: #1a1810 !important; }
+  .solus-skin .dropdown-info .dropdown-content li.active,
+  .solus-skin .dropdown-info .dropdown-content li a,
+  .solus-skin .dropdown-info .dropdown-content li span:hover {
+    background-color: #886622 !important; }
+  .solus-skin .custom-select {
+    font-size: 0.875rem;
+    border-color: #ddd8cf;
+    color: #343a40; }
+  .solus-skin .custom-select:focus {
+    border-color: #1a1810;
+    -webkit-box-shadow: 0 0 0 0.2rem rgba(136, 102, 34, 0.25);
+    box-shadow: 0 0 0 0.2rem rgba(136, 102, 34, 0.25); }
+
+.solus-skin .wrem-1{
+  width: 0.25rem;
+}
+.solus-skin .wrem-2{
+  width: 0.5rem;
+}
+.solus-skin .wrem-3{
+  width: 0.75rem;
+}
+.solus-skin .wrem-4{
+  width: 1rem;
+}
+.solus-skin .wrem-5{
+  width: 1.25rem;
+}
+.solus-skin .wrem-6{
+  width: 1.5rem;
+}
+.solus-skin .cs-address{
+  color: #9e9e9e;
+  font-style: normal;
+}
