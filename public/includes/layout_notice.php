@@ -31,10 +31,11 @@
   <div class="site-notice site-notice-<?php echo $sn["level"]; ?>" role="alert">
     <div class="site-notice-inner">
       <span class="site-notice-icon" aria-hidden="true"><i class="fas fa-exclamation-triangle"></i></span>
-      <span class="site-notice-text"><?php echo htmlspecialchars($sn["text"], ENT_QUOTES, "UTF-8"); ?></span>
-      <?php if ($sn["href"] !== "") : ?>
-      <a class="site-notice-link" href="<?php echo htmlspecialchars($sn["href"], ENT_QUOTES, "UTF-8"); ?>" rel="noopener noreferrer"><?php echo htmlspecialchars($sn["link_text"], ENT_QUOTES, "UTF-8"); ?></a>
-      <?php endif; ?>
+      <?php /* The link lives inside the text span, not beside it. As a flex sibling it
+         became its own column: pinned to the top right by align-items, while the
+         sentence wrapped underneath it. Inline, it reads as the end of the sentence,
+         which is also how the hint in layout_footer_shared.php renders it. */ ?>
+      <span class="site-notice-text"><?php echo htmlspecialchars($sn["text"], ENT_QUOTES, "UTF-8"); ?><?php if ($sn["href"] !== "") : ?> <a class="site-notice-link" href="<?php echo htmlspecialchars($sn["href"], ENT_QUOTES, "UTF-8"); ?>" rel="noopener noreferrer"><?php echo htmlspecialchars($sn["link_text"], ENT_QUOTES, "UTF-8"); ?></a><?php endif; ?></span>
     </div>
   </div>
 <?php endif; ?>
