@@ -5319,4 +5319,40 @@ use WebSocket\Exception;
         return $data;
     }
 
+    /**
+     * Normalised "site_notice" settings, or null when no notice is configured.
+     *
+     * Read by both surfaces that can show one: the bar above the content
+     * (public/includes/layout_notice.php) and the hint inside the search not-found
+     * modal (public/includes/layout_footer_shared.php). Shared so the validation
+     * happens once - a "level" that is not one of the three known suffixes can never
+     * reach a class name, and an "href" that is not plainly http(s) is dropped rather
+     * than rendered, even though both values come from the operator's own settings.
+     *
+     * @return array|null keys: level, text, href, link_text, search_hint
+     */
+    function ui_siteNotice(){
+        global $settings;
+
+        $sn = (isset($settings["site_notice"]) && is_array($settings["site_notice"]))
+            ? $settings["site_notice"]
+            : null;
+        if (!$sn || empty($sn["enabled"])) { return null; }
+
+        $level = isset($sn["level"]) ? strtolower(trim($sn["level"])) : "warning";
+        if (!in_array($level, ["danger", "warning", "info"], true)) { $level = "warning"; }
+
+        $href = isset($sn["href"]) ? trim($sn["href"]) : "";
+        if ($href !== "" && !preg_match('#^https?://#i', $href)) { $href = ""; }
+
+        return [
+            "level"       => $level,
+            "text"        => isset($sn["text"]) ? trim($sn["text"]) : "",
+            "href"        => $href,
+            "link_text"   => (isset($sn["link_text"]) && trim($sn["link_text"]) !== "")
+                           ? trim($sn["link_text"]) : "Read more",
+            "search_hint" => isset($sn["search_hint"]) ? trim($sn["search_hint"]) : "",
+        ];
+    }
+
 ?>

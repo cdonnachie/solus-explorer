@@ -231,3 +231,58 @@
   .double-nav .button-collapse { display: none; }
   #sidenav-overlay { display: none; }
 }
+
+/* --- site notice ------------------------------------------------------
+   layout_notice.php emits this directly above <main>, so it inherits none of
+   the offsets above and has to repeat them. It also takes over the top offset
+   that clears the fixed navbar, handing <main> a smaller one through the
+   sibling selector. Both rules key off .site-notice, so on the ordinary case -
+   the partial emitting nothing at all - the plain `.fixed-sn main` offset
+   further up still applies and nothing here has any effect. */
+.fixed-sn .site-notice { padding-top: 5.5rem; }
+.fixed-sn .site-notice + main { padding-top: 1rem; }
+@media (min-width: 600px)  { .fixed-sn .site-notice { margin-left: 2%; margin-right: 2%; } }
+@media (min-width: 992px)  { .fixed-sn .site-notice { margin-left: 5%; margin-right: 5%; } }
+@media (min-width: 1200px) { .fixed-sn .site-notice { margin-left: 6%; margin-right: 6%; } }
+@media (min-width: 1441px) { .fixed-sn .site-notice { padding-left: var(--sn-width); } }
+
+.site-notice-inner {
+  display: flex;
+  align-items: flex-start;
+  gap: .6rem;
+  padding: .7rem .9rem;
+  border-radius: .25rem;
+  border-left: 4px solid var(--warning, #ffc107);
+  background: rgba(255, 193, 7, .12);
+  text-align: left;
+  font-size: .95rem;
+  line-height: 1.45;
+}
+.site-notice-danger .site-notice-inner {
+  border-left-color: var(--danger, #dc3545);
+  background: rgba(220, 53, 69, .12);
+}
+.site-notice-info .site-notice-inner {
+  border-left-color: var(--info, #17a2b8);
+  background: rgba(23, 162, 184, .12);
+}
+.site-notice-icon { flex: 0 0 auto; }
+.site-notice-link { white-space: nowrap; text-decoration: underline; }
+
+/* The same notice, inside the search not-found modal. Same palette, tighter. */
+.search-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: .5rem;
+  margin-top: 1rem;
+  padding: .6rem .8rem;
+  border-radius: .25rem;
+  border-left: 4px solid var(--warning, #ffc107);
+  background: rgba(255, 193, 7, .12);
+  text-align: left;
+  font-size: .9rem;
+  line-height: 1.4;
+}
+.search-hint-danger { border-left-color: var(--danger, #dc3545); background: rgba(220, 53, 69, .12); }
+.search-hint-info   { border-left-color: var(--info,   #17a2b8); background: rgba(23, 162, 184, .12); }
+.search-hint-icon { flex: 0 0 auto; }

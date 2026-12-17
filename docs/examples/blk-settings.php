@@ -90,6 +90,41 @@
             "nulldata",
         ],
 
+        // Site-wide notice bar, shown above the content on every public page.
+        // Wording lives here rather than in a template so it can be corrected without a
+        // deploy, which matters while this is still moving.
+        //
+        // The chains parted at block 6,131,636 on 30 Nov 2026: 6c4cf9de... and 2eb4f5ca...
+        // are both at that height and share previousblockhash abaaa1ea..., one parent with
+        // two children. Confirmed against a node on the correct chain, not inferred.
+        //
+        // The fork branch carries MORE chainwork than the real chain - roughly 14 M BLK is
+        // staking on it against 2.8 M on this one - so "longest chain" reasoning sends people
+        // the wrong way, and it is the 6132000 checkpoint in Blackcoin More 28.x that keeps
+        // new nodes off it. Worth saying plainly, because the fork also numbers itself 30.x
+        // against the official 28.x and people read a higher number as newer.
+        //
+        // The link goes to the project's own fix guide rather than anything written here.
+        // blackcoin.nl is one of the three domains Blackcoin's technical lead names as
+        // trusted (with blackcoin.org and blackcoinmore.org), and pointing at it keeps this
+        // explorer in the business of saying which chain it serves rather than giving people
+        // instructions about their own keys.
+        "site_notice" => [
+            "enabled"   => true,
+            "level"     => "danger",        // danger | warning | info
+            "text"      => "Blackcoin split into two chains at block 6,131,636. This explorer "
+                         . "follows the chain that Blackcoin More and the exchanges follow. The "
+                         . "other branch calls itself \"Quantum Quasar\" or \"Blackcoin Core "
+                         . "30.x\" and carries more chainwork, so the heavier chain is not the "
+                         . "real one here. Do not import keys or seeds into a 30.x wallet or "
+                         . "into any migration tool.",
+            "search_hint" => "Nothing with this id exists on the chain this explorer follows. "
+                         . "If your wallet showed it to you, that wallet may be on the other "
+                         . "branch that split at block 6,131,636.",
+            "link_text" => "Stuck on the wrong chain?",
+            "href"      => "https://blog.blackcoin.nl/stuck-on-the-wrong-chain-how-to-fix-your-blackcoin-more-node/",
+        ],
+
         // Gold Rush shadow ledger: OFF. The explorer supports it (lib/loaderShadow.php,
         // rpc_getgoldrushblock), but it needs a daemon that serves getgoldrushblock.
         // No public build does: it is absent from blackcoin-more master and from every

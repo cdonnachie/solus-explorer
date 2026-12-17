@@ -60,3 +60,4 @@
 <?php include __DIR__ . '/layout_sidenav.php'; ?>
 <?php include __DIR__ . '/layout_toasts.php'; ?>
 <?php include __DIR__ . '/layout_navbar.php'; ?>
+<?php include __DIR__ . '/layout_notice.php'; ?>

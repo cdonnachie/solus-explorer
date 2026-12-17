@@ -24,7 +24,23 @@
       <div class="modal-body p-3">
         <p>Searching for:<br> <span id="qValue" class="font-weight-bold"></span><br><br>
         <span class="text-danger font-weight-bold">No objects were found!</span><br><br>
-        Please, check and correct you request or try again later.
+        Please, check and correct your request or try again later.
+        <?php
+          /* A lookup that finds nothing is the moment a visitor on the wrong chain is
+             most likely to act on it: they are holding a txid or an address their own
+             wallet showed them, and this explorer has just said it does not exist. The
+             banner above the content says the same thing, but a visitor who arrived by
+             searching has not necessarily read it. Shown in the admin console too -
+             unlike the banner, which is an announcement to visitors, this is attached to
+             the reason one particular lookup failed, and that reason holds either way. */
+          $sn_hint = function_exists("ui_siteNotice") ? ui_siteNotice() : null;
+        ?>
+        <?php if ($sn_hint && $sn_hint["search_hint"] !== "") : ?>
+        <div class="search-hint search-hint-<?php echo $sn_hint["level"]; ?>">
+          <span class="search-hint-icon" aria-hidden="true"><i class="fas fa-exclamation-triangle"></i></span>
+          <span><?php echo htmlspecialchars($sn_hint["search_hint"], ENT_QUOTES, "UTF-8"); ?><?php if ($sn_hint["href"] !== "") : ?> <a href="<?php echo htmlspecialchars($sn_hint["href"], ENT_QUOTES, "UTF-8"); ?>" rel="noopener noreferrer"><?php echo htmlspecialchars($sn_hint["link_text"], ENT_QUOTES, "UTF-8"); ?></a><?php endif; ?></span>
+        </div>
+        <?php endif; ?>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-info btn-sm" data-dismiss="modal">Close</button>
