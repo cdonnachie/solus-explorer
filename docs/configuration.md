@@ -134,10 +134,11 @@ recorded in the block itself, so the card needs no new field and no reindex.
     "bands"  => [
         ["name" => "Cheetah", "to"       => "0.01"],
         ["name" => "Reset",   "power_of" => 4],
+        ["name" => "Spike",   "from"     => "1000000000"],
         ["name" => "Normal",  "from"     => "0.01"],
     ],
-    "badges" => ["Cheetah" => "badge-success", "Reset" => "badge-info",
-                 "Normal"  => "badge-secondary"],
+    "badges" => ["Cheetah" => "badge-success", "Reset"  => "badge-info",
+                 "Spike"   => "badge-danger",  "Normal" => "badge-secondary"],
 ],
 ```
 
@@ -145,11 +146,14 @@ A band may be bounded by `from` (inclusive), `to` (exclusive), `power_of`, or an
 combination of them, in which case all must hold. It may not be bounded by none of
 them: a band that matches every block swallows every band listed after it, so one
 with no bounds at all is dropped rather than rendered. The first listed band
-containing a value wins, so list them from the bottom up. Rows appear in the order
-given, and a configured band that found nothing today keeps its row at zero, because
-on a chain whose ladder fires every few days an empty band is the interesting fact. A
-difficulty matching no band is counted by none, so bands that do not add up to the
-block count mean a hole in the configuration.
+containing a value wins, so list the specific before the general: a band left open at
+one end must come after every band it would otherwise swallow. In the example `Normal`
+is open above `0.01` and so goes last, and `Reset` comes before `Spike` because the
+ladder's rungs from 4^15 upward are themselves above a billion. Rows appear in the
+order given, and a configured band that found nothing today keeps its row at zero,
+because on a chain whose ladder fires every few days an empty band is the interesting
+fact. A difficulty matching no band is counted by none, so bands that do not add up to
+the block count mean a hole in the configuration.
 
 **`power_of` names a ladder.** `"power_of" => 4` matches difficulties of the form
 4^k — 1, 4, 16, 64 and so on — which is what an anti-ASIC reset walks up as it climbs
@@ -180,15 +184,27 @@ Cheetahcoin's floor was `0.0025` in an earlier build and is `0.0019999` today. A
 exact match would empty the column on either change, silently. Ladder rungs are
 integers, so rounding cannot touch them and `power_of` is safe to match exactly.
 
+A floor band holds only for as long as the chain's floor has been where it is now:
+Cheetahcoin's `< 0.01` is right back to block 3,548,577 and not before it. The card's
+windows are the last day and the last week, so they never reach an earlier era, but a
+band set is not a statement about the whole chain and should not be read as one.
+
 **Why not the gap to the previous block.** These mechanisms are described in terms of
-time — "resets if no block is found for four minutes" — and that is the wrong thing to
-count. A block timestamp is only loosely ordered: consensus accepts one some way ahead
-of the node's clock and otherwise asks only that it beat the median of the last
-eleven, so during exactly the bursts worth measuring, neighbouring timestamps run
-backwards. A gap also describes the job a miner was offered rather than the job that
-was done, which is why a regime pitched so high that nobody can mine it should be left
-out of the configuration rather than given a row: it produces no blocks, so its row
-would read zero forever.
+time — "resets if no block is found for four minutes", "a block within 80 seconds may
+be a spike" — and that is the wrong thing to count. A block timestamp is only loosely
+ordered: consensus accepts one some way ahead of the node's clock and otherwise asks
+only that it beat the median of the last eleven, so during exactly the bursts worth
+measuring, neighbouring timestamps run backwards.
+
+More fundamentally, a gap describes the job a miner was offered; the difficulty
+describes the job that was done. Cheetahcoin block 5,327,717 was found at 20 billion,
+about 2,400 times normal, **25 seconds** after its parent — so by gap it looks like
+one of the fastest blocks on the chain, and by difficulty it is the hardest. Only the
+second reading is true. This also means a Spike column counted here will be far
+smaller than one counted by timing elsewhere: timing counts how often a spike job was
+offered, difficulty counts how often somebody actually beat one. On Cheetahcoin that
+was once in 44,754 blocks over 18 days — rare, but real, and worth its own row rather
+than being folded into Normal.
 
 **Badge colours** follow the same rule as `pow_algos`: assigned in listed order from a
 cycle of `badge-info`, `badge-dark`, `badge-secondary`, `badge-default`,
