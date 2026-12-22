@@ -1436,6 +1436,39 @@ use WebSocket\Exception;
      * "Below 0.01" holds either way; "equals 0.0019999" would empty the column
      * the moment the chain changed the constant or the operator the precision.
      */
+    /* The rungs of a ladder that multiplies by $base each step, starting at 1.
+     *
+     * Generated, never configured. A reset ladder climbs until it catches the
+     * real difficulty, so how far it runs on a given day is a property of the
+     * chain and not something an operator should be editing into settings.php
+     * and revisiting whenever hashrate moves.
+     *
+     * Generation stops at the first rung whose decimal string no longer
+     * survives a round trip through a float. That is where the loader and this
+     * function would start to disagree: the daemon's difficulty arrives as a
+     * JSON number, so the stored value passed through a PHP float on its way
+     * in, and past about fourteen significant digits a float renders in
+     * scientific notation and loses its tail. For base 4 that cap falls at
+     * 4^24, so the list runs to 7.04e13 -- some sixteen million times the top
+     * of Cheetahcoin's ladder, and well past any difficulty a chain of this
+     * kind reaches. Below the cap each rung is a power of two and therefore
+     * exact in both representations.
+     */
+    function ui_DifficultyLadderRungs($base) {
+        $res = array();
+        if (!is_numeric($base) || (int)$base < 2) { return $res; }
+        $b = @cdec((string)(int)$base);
+        $v = @cdec("1");
+        if (is_null($b) || is_null($v)) { return $res; }
+        while (true) {
+            $str = (string)$v;
+            if ((string)(float)$str !== $str) { break; }
+            array_push($res, $v);
+            $v = $v * $b;
+        }
+        return $res;
+    }
+
     function ui_GetDifficultyBands() {
         global $settings;
 
@@ -1457,15 +1490,29 @@ use WebSocket\Exception;
 
             $has_from = isset($cfg["from"]) && is_numeric($cfg["from"]);
             $has_to   = isset($cfg["to"])   && is_numeric($cfg["to"]);
-            /* A band bounded on neither side matches every block and swallows
+            /* "power_of" => 4 names a ladder: every difficulty of the form 4^k.
+               Expanded to its exact rungs here rather than tested arithmetically,
+               so the database can match them with $in and both windows read the
+               one list. It is a bound in its own right -- the list is finite --
+               and may be combined with from and to, in which case all hold. */
+            $has_pow  = isset($cfg["power_of"]) && is_numeric($cfg["power_of"])
+                        && (int)$cfg["power_of"] == $cfg["power_of"]
+                        && (int)$cfg["power_of"] >= 2;
+            /* A band bounded in no way at all matches every block and swallows
                every band listed after it. Dropped rather than rendered: a column
                that quietly absorbed the whole chain reads as a fault in the
                explorer, not as a typo in settings.php. */
-            if (!$has_from && !$has_to) { continue; }
+            if (!$has_from && !$has_to && !$has_pow) { continue; }
 
             $from = $has_from ? @cdec((string)$cfg["from"]) : null;
             $to   = $has_to   ? @cdec((string)$cfg["to"])   : null;
             if (!is_null($from) && !is_null($to) && $from >= $to) { continue; }
+
+            $values = null;
+            if ($has_pow) {
+                $values = ui_DifficultyLadderRungs((int)$cfg["power_of"]);
+                if (count($values) == 0) { continue; }
+            }
 
             $band = new stdClass();
             $band->name   = $name;
@@ -1477,6 +1524,17 @@ use WebSocket\Exception;
                counted in the database cannot classify one block two ways. */
             $band->from_s = is_null($from) ? null : (string)$from;
             $band->to_s   = is_null($to)   ? null : (string)$to;
+            $band->values = $values;   // ladder rungs, or null for a plain range
+            /* The rungs as the loader would have written them: cmdec() is the
+               same call that stored every difficulty in BLOCKS, so these strings
+               carry the same scale as the values they will be matched against,
+               and the match holds whether the server compares decimals by value
+               or by representation. */
+            $band->values_s = null;
+            if (!is_null($values)) {
+                $band->values_s = array();
+                foreach ($values as $rung) { array_push($band->values_s, (string)@cmdec($rung)); }
+            }
             array_push($cached, $band);
         }
         return $cached;
@@ -1496,6 +1554,13 @@ use WebSocket\Exception;
         foreach ($bands as $band) {
             if (!is_null($band->from) && $d <  $band->from) { continue; }
             if (!is_null($band->to)   && $d >= $band->to)   { continue; }
+            if (!is_null($band->values)) {
+                $on_rung = false;
+                foreach ($band->values as $rung) {
+                    if ($d == $rung) { $on_rung = true; break; }
+                }
+                if (!$on_rung) { continue; }
+            }
             return $band->name;
         }
         return null;

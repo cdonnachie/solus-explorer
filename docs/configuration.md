@@ -132,48 +132,71 @@ recorded in the block itself, so the card needs no new field and no reindex.
     "note"   => "A reset mines about 8,000 blocks in a day, so the 7-day column "
               . "swings on whether a reset fell inside the window.",
     "bands"  => [
-        ["name" => "Cheetah", "to"   => "0.01"],
-        ["name" => "Reset",   "from" => "0.01", "to" => "5000000"],
-        ["name" => "Normal",  "from" => "5000000"],
+        ["name" => "Cheetah", "to"       => "0.01"],
+        ["name" => "Reset",   "power_of" => 4],
+        ["name" => "Normal",  "from"     => "0.01"],
     ],
     "badges" => ["Cheetah" => "badge-success", "Reset" => "badge-info",
-                 "Normal"  => "badge-warning"],
+                 "Normal"  => "badge-secondary"],
 ],
 ```
 
-`from` is inclusive, `to` is exclusive, and either may be omitted to leave the band
-open at that end — but not both, since a band bounded on neither side matches every
-block and swallows the bands listed after it. The first listed band containing a
-value wins, so list them from the bottom up. Rows appear in the order given, which on
-these chains is the order of the ladder, so the table keeps its shape between
-refreshes; a configured band that found nothing today keeps its row at zero, because
-on a chain whose ladder fires every few days an empty band is the interesting fact.
-A difficulty that falls in a gap between bands is counted by neither, so bands that
-do not add up to the block count mean a hole in the configuration.
+A band may be bounded by `from` (inclusive), `to` (exclusive), `power_of`, or any
+combination of them, in which case all must hold. It may not be bounded by none of
+them: a band that matches every block swallows every band listed after it, so one
+with no bounds at all is dropped rather than rendered. The first listed band
+containing a value wins, so list them from the bottom up. Rows appear in the order
+given, and a configured band that found nothing today keeps its row at zero, because
+on a chain whose ladder fires every few days an empty band is the interesting fact. A
+difficulty matching no band is counted by none, so bands that do not add up to the
+block count mean a hole in the configuration.
 
-**Bands, not exact values.** The stored difficulty has been rounded to
-`processing_precision`, and these constants are small: a floor of `0.0019999` is
-stored as `0.00` on a two-decimal chain. `"to" => "0.01"` holds either way, and also
-survives the chain changing the constant between releases — Cheetahcoin's floor was
-`0.0025` in an earlier build and is `0.0019999` today. An exact match would empty the
-column on either change, silently.
+**`power_of` names a ladder.** `"power_of" => 4` matches difficulties of the form
+4^k — 1, 4, 16, 64 and so on — which is what an anti-ASIC reset walks up as it climbs
+back toward the real difficulty. A retarget essentially never lands on an exact power
+of four, so the test separates reset blocks from ordinary ones exactly, and leaves no
+number in the configuration tied to current network conditions.
+
+That matters more than it first appears. The obvious alternative is a range, with the
+boundary put somewhere between the ladder's top rung and the retargeted floor — but
+on Cheetahcoin in December 2026 those were 4,194,304 and 5,360,565, about 1.28×
+apart. A fifth off the hashrate and ordinary blocks start counting as resets. The
+ladder test has no such boundary, and it does not need maintaining when a reset runs
+to a higher rung than the last one did.
+
+The rungs are generated rather than listed, up to the first one whose decimal string
+no longer survives a round trip through a float — which is where the loader and the
+explorer would begin to disagree, because the daemon's difficulty arrives as a JSON
+number and so passed through a float on its way into the database. For base 4 that
+falls at 4^24, so the list runs to 7.04 × 10^13: some sixteen million times the top
+of Cheetahcoin's ladder, and past any difficulty a chain of this kind reaches. Below
+the cap every rung is a power of two and exact in both representations.
+
+**Bands, not exact values, everywhere else.** Outside a ladder the stored difficulty
+has been rounded to `processing_precision`, and these constants are small: a floor of
+`0.0019999` is stored as `0.00` on a two-decimal chain. `"to" => "0.01"` holds either
+way, and also survives the chain changing the constant between releases —
+Cheetahcoin's floor was `0.0025` in an earlier build and is `0.0019999` today. An
+exact match would empty the column on either change, silently. Ladder rungs are
+integers, so rounding cannot touch them and `power_of` is safe to match exactly.
 
 **Why not the gap to the previous block.** These mechanisms are described in terms of
 time — "resets if no block is found for four minutes" — and that is the wrong thing to
 count. A block timestamp is only loosely ordered: consensus accepts one some way ahead
 of the node's clock and otherwise asks only that it beat the median of the last
 eleven, so during exactly the bursts worth measuring, neighbouring timestamps run
-backwards and a gap-based tally is wrong. A gap also describes the job a miner was
-offered rather than the job that was done, which is why a regime pitched so high that
-nobody can mine it should be left out of the configuration rather than given a row:
-it produces no blocks, so its row would read zero forever.
+backwards. A gap also describes the job a miner was offered rather than the job that
+was done, which is why a regime pitched so high that nobody can mine it should be left
+out of the configuration rather than given a row: it produces no blocks, so its row
+would read zero forever.
 
 **Badge colours** follow the same rule as `pow_algos`: assigned in listed order from a
 cycle of `badge-info`, `badge-dark`, `badge-secondary`, `badge-default`,
 `badge-primary`, which skips `badge-success`, `badge-warning` and `badge-danger`
-because the blocks list spends those on the confirmations badge. Bands often do read
-good / neutral / bad, so the `badges` map above overrides them; any of the nine
-Bootstrap variants is accepted and anything else ignored.
+because the blocks list spends those on the confirmations badge. The `badges` map
+overrides them, and any of the nine Bootstrap variants is accepted. Reach for amber
+and red only for bands that really are worth alarm: colouring the ordinary case
+`badge-warning` makes a healthy chain look like a problem every time the page loads.
 
 **Cost.** The 24-hour column is tallied inside the mining cache's existing pass over
 the last day's blocks, so it costs no extra query. The 7-day column is counted in the

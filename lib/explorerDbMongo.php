@@ -2073,6 +2073,18 @@ use Decimal\Decimal;
             if (isset($band->to_s) && !is_null($band->to_s)) {
                 array_push($tests, ['$lt'  => ['$difficulty', new MongoDB\BSON\Decimal128($band->to_s)]]);
             }
+            /* A ladder band: the exact rungs, built by ui_GetDifficultyBands()
+               through the same cmdec() that wrote the stored difficulties, so
+               they carry the same scale and $in matches under either reading of
+               decimal equality. A finite list, so this bounds the band on its
+               own and needs no accompanying from or to. */
+            if (isset($band->values_s) && is_array($band->values_s) && count($band->values_s) > 0) {
+                $rungs = array();
+                foreach ($band->values_s as $rung_s) {
+                    array_push($rungs, new MongoDB\BSON\Decimal128($rung_s));
+                }
+                array_push($tests, ['$in' => ['$difficulty', $rungs]]);
+            }
             if (count($tests) == 0) { continue; }
             array_push($branches, ['case' => ['$and' => $tests], 'then' => (string)$band->name]);
         }
