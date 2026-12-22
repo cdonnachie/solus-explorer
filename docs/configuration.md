@@ -56,6 +56,7 @@ timeouts, and the hashrate always comes from `getnetworkhashps`.
 | `z_supply_mark`, `z_txid` | Zerocoin: property name of the zerocoin supply in `getblock`/`getinfo`, and the vin txid that marks a zerocoin spend. |
 | `burn_addresses` | Addresses and script types (`nulldata`, `Fee Collector`) whose balance counts as burned. |
 | `pow_algos` | Multi-algo chains only; absent by default. Shows which algorithm mined each block. See below. |
+| `difficulty_bands` | Chains that step difficulty between regimes rather than retargeting smoothly; absent by default. Groups recent blocks by the difficulty they were found at. See below. |
 
 ### Proof-of-work algorithms (`pow_algos`)
 
@@ -112,6 +113,76 @@ RPC call is made.
 
 If a block's version is missing and its era names more than one algorithm, nothing is
 shown for that block rather than a guess.
+
+### Difficulty bands (`difficulty_bands`)
+
+Optional, and absent from all three templates. Without it nothing is shown, which is
+what a chain that retargets smoothly wants. With it, the mining page gains a card
+counting the last 24 hours and the last 7 days of blocks by the difficulty each was
+found at.
+
+Some chains step difficulty between regimes instead of moving it gradually: a floor
+low enough that a CPU finds a block immediately, a reset ladder that climbs back by
+fixed multiples, and the ordinary retargeted range. Which regime produced a block is
+recorded in the block itself, so the card needs no new field and no reindex.
+
+```php
+"difficulty_bands" => [
+    "title"  => "Block Mix",
+    "note"   => "A reset mines about 8,000 blocks in a day, so the 7-day column "
+              . "swings on whether a reset fell inside the window.",
+    "bands"  => [
+        ["name" => "Cheetah", "to"   => "0.01"],
+        ["name" => "Reset",   "from" => "0.01", "to" => "5000000"],
+        ["name" => "Normal",  "from" => "5000000"],
+    ],
+    "badges" => ["Cheetah" => "badge-success", "Reset" => "badge-info",
+                 "Normal"  => "badge-warning"],
+],
+```
+
+`from` is inclusive, `to` is exclusive, and either may be omitted to leave the band
+open at that end — but not both, since a band bounded on neither side matches every
+block and swallows the bands listed after it. The first listed band containing a
+value wins, so list them from the bottom up. Rows appear in the order given, which on
+these chains is the order of the ladder, so the table keeps its shape between
+refreshes; a configured band that found nothing today keeps its row at zero, because
+on a chain whose ladder fires every few days an empty band is the interesting fact.
+A difficulty that falls in a gap between bands is counted by neither, so bands that
+do not add up to the block count mean a hole in the configuration.
+
+**Bands, not exact values.** The stored difficulty has been rounded to
+`processing_precision`, and these constants are small: a floor of `0.0019999` is
+stored as `0.00` on a two-decimal chain. `"to" => "0.01"` holds either way, and also
+survives the chain changing the constant between releases — Cheetahcoin's floor was
+`0.0025` in an earlier build and is `0.0019999` today. An exact match would empty the
+column on either change, silently.
+
+**Why not the gap to the previous block.** These mechanisms are described in terms of
+time — "resets if no block is found for four minutes" — and that is the wrong thing to
+count. A block timestamp is only loosely ordered: consensus accepts one some way ahead
+of the node's clock and otherwise asks only that it beat the median of the last
+eleven, so during exactly the bursts worth measuring, neighbouring timestamps run
+backwards and a gap-based tally is wrong. A gap also describes the job a miner was
+offered rather than the job that was done, which is why a regime pitched so high that
+nobody can mine it should be left out of the configuration rather than given a row:
+it produces no blocks, so its row would read zero forever.
+
+**Badge colours** follow the same rule as `pow_algos`: assigned in listed order from a
+cycle of `badge-info`, `badge-dark`, `badge-secondary`, `badge-default`,
+`badge-primary`, which skips `badge-success`, `badge-warning` and `badge-danger`
+because the blocks list spends those on the confirmations badge. Bands often do read
+good / neutral / bad, so the `badges` map above overrides them; any of the nine
+Bootstrap variants is accepted and anything else ignored.
+
+**Cost.** The 24-hour column is tallied inside the mining cache's existing pass over
+the last day's blocks, so it costs no extra query. The 7-day column is counted in the
+database with one aggregation over an indexed field, returning one row per band — on
+a chain that mines 8,000 blocks in a day, fetching the week to count it in PHP would
+move tens of thousands of block documents every two minutes.
+
+`title` and `note` are operator text and render escaped. Both are optional; without
+`title` the card reads **Difficulty Split**, and without `note` it has no footnote.
 
 ### Block reward schemes (`block_schemes`)
 

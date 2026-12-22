@@ -329,6 +329,77 @@
       <?php endif; ?>
 
       <?php
+        /* Chains that step difficulty between regimes only. ui_CreateMiningCache()
+           leaves difficulty_bands empty for every chain that does not configure
+           settings["difficulty_bands"], and the isset() also covers a cache document
+           written before this field existed -- that one rebuilds within two minutes,
+           and until it does the card is simply absent.
+
+           Heading and footnote are operator text. What a band means is the chain's
+           business: a sentence explaining a reset ladder says nothing useful about a
+           chain banded some other way, and the counts here swing hard when a ladder
+           falls inside the seven-day window, which is worth a line the operator can
+           reword without a deploy. */
+        $diff_bands = isset($data->difficulty_bands) ? (array)$data->difficulty_bands : array();
+        if (count($diff_bands) > 0) :
+          $dbnd_title = ui_GetDifficultyBandsLabel("title", "Difficulty Split");
+          $dbnd_note  = ui_GetDifficultyBandsLabel("note", "");
+      ?>
+      <!--Section: Difficulty bands-->
+      <section>
+        <div class="row">
+          <div class="col-md-12 mb-4">
+            <div class="card">
+              <div class="card-header card-header primary-color card-header-text  py-2 text-left">
+                <span class="h6 h6-responsive "><i class="fas fa-layer-group mr-1" aria-hidden="true"></i> <?php echo h($dbnd_title); ?></span>
+              </div>
+              <div class="card-body table-responsive text-nowrap col-12">
+                <table class="table table-hover table-striped table-bordered table-sm mb-0" cellspacing="0" width="100%">
+                  <thead>
+                    <tr class="table-secondary text-center">
+                      <th class="th-sm">Band</th>
+                      <th class="th-sm">24H</th>
+                      <th class="th-sm">7 Days</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                  <?php foreach ($diff_bands as $bd) : if (!is_object($bd) || !isset($bd->name)) { continue; } ?>
+                    <tr class="text-center">
+                      <td><?php
+                            /* The same badge treatment the algorithm split uses, so a
+                               colour learned on one card reads on the other. Falls back
+                               to the plain name if a cache document predates the field. */
+                            $bd_name  = h($bd->name);
+                            $bd_badge = isset($bd->badge) ? ui_GetDifficultyBandBadgeClass($bd->name) : "";
+                            echo $bd_badge === ""
+                                ? '<span class="font-weight-bold">'.$bd_name.'</span>'
+                                : '<span class="blocklist-algo badge '.$bd_badge.'">'.$bd_name.'</span>';
+                          ?></td>
+                      <td><?php echo number_format((int)(isset($bd->blocks_24h) ? $bd->blocks_24h : 0)); ?>
+                          <span class="grey-text small">(<?php echo number_format((float)(isset($bd->percent_24h) ? $bd->percent_24h : 0), 1); ?>%)</span></td>
+                      <td><?php echo number_format((int)(isset($bd->blocks_7d) ? $bd->blocks_7d : 0)); ?>
+                          <span class="grey-text small">(<?php echo number_format((float)(isset($bd->percent_7d) ? $bd->percent_7d : 0), 1); ?>%)</span></td>
+                    </tr>
+                  <?php endforeach; ?>
+                  </tbody>
+                </table>
+              </div>
+              <?php if ($dbnd_note !== "") : ?>
+              <?php /* Its own card-body, outside the table's. That one carries
+                       text-nowrap so the columns hold their shape, and a sentence
+                       of prose inside it would run off the card instead of wrapping. */ ?>
+              <div class="card-body py-2">
+                <p class="font-small grey-text mb-0"><?php echo h($dbnd_note); ?></p>
+              </div>
+              <?php endif; ?>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!--/Section: Difficulty bands-->
+      <?php endif; ?>
+
+      <?php
         /* Pool attribution for the last 24 h. The cache holds raw coinbase tags and
            nothing else: the names are applied here, at render, so renaming a pool on
            the Labels page shows on the next page view rather than the next loader

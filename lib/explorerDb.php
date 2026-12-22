@@ -214,6 +214,10 @@ use Decimal\Decimal;
     {
         return mongo_countBlocksByTimeRange($start_time, $end_time,$gte_start, $lte_end);
     }
+    function db_countBlocksByDifficultyBands($start_time, $end_time, $bands)
+    {
+        return mongo_countBlocksByDifficultyBands($start_time, $end_time, $bands);
+    }
     function db_getBlockRewardSumByTimeRange($start_time, $end_time, $gte_start = false, $lte_end = true)
     {
         return mongo_getBlockRewardSumByTimeRange($start_time, $end_time, $gte_start, $lte_end);

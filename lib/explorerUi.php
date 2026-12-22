@@ -1410,6 +1410,188 @@ use WebSocket\Exception;
         return "<span class='blocklist-algo badge ".$cls." ".$extra_class."' title='Mined with ".$safe."'>".$safe."</span>";
     }
 
+    /* ---- Difficulty bands ---------------------------------------------------
+     *
+     * Some chains step difficulty between regimes instead of retargeting
+     * smoothly: a floor low enough that a CPU finds a block at once, a reset
+     * ladder climbing back by fixed multiples, the ordinary retargeted range.
+     * Each regime is recorded in the block itself, as the difficulty it was
+     * found at, so a block says which regime produced it without reference to
+     * its neighbours.
+     *
+     * Deliberately not read from the gap to the previous block, which is how
+     * these mechanisms are usually described and the wrong way to measure them.
+     * A block timestamp is only loosely ordered -- consensus accepts one some
+     * way ahead of the node's clock and otherwise asks only that it beat the
+     * median of the last eleven -- so during exactly the bursts worth counting,
+     * neighbouring timestamps run backwards. And a gap describes the job a
+     * miner was offered, not the job that was done: a regime pitched so high
+     * that nobody can mine it yields no blocks at all, so a band for it reads
+     * zero however it is defined, and is better left out of the configuration
+     * than shown as a permanent row of noughts.
+     *
+     * Bands are ranges, never equality tests. The stored difficulty has been
+     * rounded to settings["processing_precision"], and these constants are
+     * small: a floor of 0.0019999 is stored as 0.00 on a two-decimal chain.
+     * "Below 0.01" holds either way; "equals 0.0019999" would empty the column
+     * the moment the chain changed the constant or the operator the precision.
+     */
+    function ui_GetDifficultyBands() {
+        global $settings;
+
+        /* Memoised. The mining cache classifies every block of the last 24 hours,
+           and on a chain that mines eight thousand in a day, re-reading settings
+           and rebuilding a Decimal per bound per block is pure waste. settings.php
+           is read once per request, so there is nothing to invalidate. */
+        static $cached = null;
+        if (!is_null($cached)) { return $cached; }
+        $cached = array();
+
+        if (!isset($settings["difficulty_bands"]["bands"])
+            || !is_array($settings["difficulty_bands"]["bands"])) { return $cached; }
+
+        foreach ($settings["difficulty_bands"]["bands"] as $cfg) {
+            if (!is_array($cfg)) { continue; }
+            $name = isset($cfg["name"]) ? trim((string)$cfg["name"]) : "";
+            if ($name === "") { continue; }
+
+            $has_from = isset($cfg["from"]) && is_numeric($cfg["from"]);
+            $has_to   = isset($cfg["to"])   && is_numeric($cfg["to"]);
+            /* A band bounded on neither side matches every block and swallows
+               every band listed after it. Dropped rather than rendered: a column
+               that quietly absorbed the whole chain reads as a fault in the
+               explorer, not as a typo in settings.php. */
+            if (!$has_from && !$has_to) { continue; }
+
+            $from = $has_from ? @cdec((string)$cfg["from"]) : null;
+            $to   = $has_to   ? @cdec((string)$cfg["to"])   : null;
+            if (!is_null($from) && !is_null($to) && $from >= $to) { continue; }
+
+            $band = new stdClass();
+            $band->name   = $name;
+            $band->from   = $from;   // inclusive; null is open below
+            $band->to     = $to;     // exclusive; null is open above
+            /* The same bounds as digits, for the database to compare against a
+               Decimal128 field. Taken from the rounded Decimal and not from the
+               operator's literal, so the window counted here and the window
+               counted in the database cannot classify one block two ways. */
+            $band->from_s = is_null($from) ? null : (string)$from;
+            $band->to_s   = is_null($to)   ? null : (string)$to;
+            array_push($cached, $band);
+        }
+        return $cached;
+    }
+
+    /* The band a block's difficulty falls in, or null when the chain configures
+       none, when the block records no difficulty, or when the value lands in a
+       gap the bands leave. The first listed band that contains the value wins,
+       so an operator can order from the bottom up and let the last run open. */
+    function ui_GetBlockDifficultyBand($difficulty) {
+        if (is_null($difficulty)) { return null; }
+        $bands = ui_GetDifficultyBands();
+        if (count($bands) == 0) { return null; }
+
+        $d = @cdec($difficulty);
+        if (is_null($d)) { return null; }
+        foreach ($bands as $band) {
+            if (!is_null($band->from) && $d <  $band->from) { continue; }
+            if (!is_null($band->to)   && $d >= $band->to)   { continue; }
+            return $band->name;
+        }
+        return null;
+    }
+
+    /* Badge colour for a band. The default cycle is the one the algorithm split
+     * uses and skips success / warning / danger for the same reason: the blocks
+     * list spends those three on the confirmations badge, and one colour with
+     * two meanings is worse than a duller palette. A chain whose bands really do
+     * read good / neutral / bad will want them anyway, and says so:
+     *
+     *   "badges" => ["Cheetah" => "badge-success", "Normal" => "badge-warning"],
+     *
+     * Every variant is defined by the skin from its own tokens, so a custom skin
+     * carries through instead of being overridden by a hard-coded colour.
+     */
+    function ui_GetDifficultyBandBadgeClass($band_name) {
+        global $settings;
+        $allowed = array("badge-primary","badge-secondary","badge-success","badge-danger",
+                         "badge-warning","badge-info","badge-light","badge-dark","badge-default");
+
+        if (isset($settings["difficulty_bands"]["badges"])
+            && is_array($settings["difficulty_bands"]["badges"])
+            && isset($settings["difficulty_bands"]["badges"][$band_name])) {
+            $want = (string)$settings["difficulty_bands"]["badges"][$band_name];
+            /* An unrecognised class is ignored rather than emitted: an unstyled
+               word on the page reads as a rendering fault, not a typo. */
+            if (in_array($want, $allowed, true)) { return $want; }
+        }
+
+        $cycle = array("badge-info","badge-dark","badge-secondary","badge-default","badge-primary");
+        $ix = 0;
+        foreach (ui_GetDifficultyBands() as $n => $band) {
+            if ($band->name === $band_name) { $ix = $n; break; }
+        }
+        return $cycle[$ix % count($cycle)];
+    }
+
+    /* Two windows of per-band tallies -> rows of {name, badge, blocks_24h,
+     * percent_24h, blocks_7d, percent_7d}.
+     *
+     * Rows come out in the order the operator listed the bands, which on these
+     * chains is also the order of the ladder, so the table reads bottom-up and
+     * keeps its shape between refreshes instead of reshuffling whenever two
+     * bands cross over. A configured band that found nothing is kept at zero:
+     * on a chain whose reset ladder fires every few days, the interesting fact
+     * is often that a band is empty today.
+     *
+     * Percentages are of their own window, not of each other. The two columns
+     * are counted over different spans and a seven-day column that straddles a
+     * reset is not seven times the day's -- which is the point of showing both.
+     *
+     * Empty when neither window counted anything, and the caller then renders
+     * no card at all rather than a table of noughts.
+     */
+    function ui_BuildDifficultyBandSplit($blocks_24h, $blocks_7d) {
+        $res = array();
+        if (!is_array($blocks_24h)) { $blocks_24h = array(); }
+        if (!is_array($blocks_7d))  { $blocks_7d  = array(); }
+
+        $bands = ui_GetDifficultyBands();
+        if (count($bands) == 0) { return $res; }
+
+        $total_24h = array_sum($blocks_24h);
+        $total_7d  = array_sum($blocks_7d);
+        if ($total_24h <= 0 && $total_7d <= 0) { return $res; }
+
+        foreach ($bands as $band) {
+            $n24 = array_key_exists($band->name, $blocks_24h) ? (int)$blocks_24h[$band->name] : 0;
+            $n7d = array_key_exists($band->name, $blocks_7d)  ? (int)$blocks_7d[$band->name]  : 0;
+            $row = new stdClass();
+            $row->name        = (string)$band->name;
+            $row->badge       = ui_GetDifficultyBandBadgeClass($band->name);
+            $row->blocks_24h  = $n24;
+            $row->percent_24h = $total_24h > 0 ? round(100 * $n24 / $total_24h, 1) : 0;
+            $row->blocks_7d   = $n7d;
+            $row->percent_7d  = $total_7d  > 0 ? round(100 * $n7d / $total_7d, 1)  : 0;
+            array_push($res, $row);
+        }
+        return $res;
+    }
+
+    /* An operator-supplied string from settings["difficulty_bands"], trimmed, or
+       the given default. The card's heading and its footnote are both
+       configuration because what a band means is the chain's business and not
+       the explorer's: the sentence that belongs under a reset ladder says
+       nothing useful about a chain banded some other way, and the wording can
+       then be corrected without a deploy. Returned raw; the caller escapes. */
+    function ui_GetDifficultyBandsLabel($key, $default = "") {
+        global $settings;
+        if (!isset($settings["difficulty_bands"][$key])
+            || !is_string($settings["difficulty_bands"][$key])) { return $default; }
+        $v = trim($settings["difficulty_bands"][$key]);
+        return $v === "" ? $default : $v;
+    }
+
     function getSkinName(){
         global $settings;
         if (array_key_exists("explorer_skin",$settings)){
@@ -4707,6 +4889,7 @@ use WebSocket\Exception;
             $cache->total = new stdClass();
             $cache->total->blocks = 0;
             $cache->pow_algos = array();   // multi-algo chains only; see settings["pow_algos"]
+            $cache->difficulty_bands = array();  // chains that step difficulty; see settings["difficulty_bands"]
             $cache->pools = array();       // [{tag, blocks, coins}], newest-24h, unresolved
             $cache->total->pow_reward = splitFloat(@cmdec(0), $precision, $precision);
             $cache->total->block_reward = splitFloat(@cmdec(0), $precision, $precision);
@@ -4749,6 +4932,8 @@ use WebSocket\Exception;
                    and merges the tags that land on the same pool. */
                 $pool_tags = array(); // "coinbase tag" => { "blocks"=>int, "coins"=>dec }
                 $algo_blocks = array(); // "algorithm name" => blocks mined with it in the window
+                $bands = ui_GetDifficultyBands();   // empty for every chain that configures none
+                $band_blocks_24h = array(); // "band name" => blocks found in that band in the window
                 $reward_per_block = new stdClass();
                 $reward_per_block->pow = array();
                 $reward_per_block->pow_blocks = 0;
@@ -4766,6 +4951,19 @@ use WebSocket\Exception;
                     if (!is_null($b_algo)) {
                         if (!array_key_exists($b_algo, $algo_blocks)) { $algo_blocks[$b_algo] = 0; }
                         $algo_blocks[$b_algo]++;
+                    }
+
+                    /* Counted here for the same reason, and read from the block's
+                       own difficulty rather than from its distance to $blocks[$n-1]:
+                       see ui_GetDifficultyBands() for why the gap is the wrong
+                       signal even though it is the one these chains advertise. */
+                    if (count($bands) > 0) {
+                        $b_band = ui_GetBlockDifficultyBand(
+                            isset($block->difficulty) ? $block->difficulty : null);
+                        if (!is_null($b_band)) {
+                            if (!array_key_exists($b_band, $band_blocks_24h)) { $band_blocks_24h[$b_band] = 0; }
+                            $band_blocks_24h[$b_band]++;
+                        }
                     }
 
                     $blocks_reward_total += @cdec($block->block_reward);
@@ -4839,6 +5037,18 @@ use WebSocket\Exception;
                 $cache->total->pow_reward = splitFloat(@cmdec($blocks_reward_pow), $precision, $precision);
 
                 $cache->pow_algos = ui_BuildPowAlgoSplit($algo_blocks, $etime);
+
+                /* The seven-day column is counted in the database; see
+                   mongo_countBlocksByDifficultyBands() for why it is not a second
+                   pass over documents fetched here. One round trip, and only for
+                   a chain that configures bands at all. */
+                $band_blocks_7d = array();
+                if (count($bands) > 0) {
+                    $ut->createTimer('db_countBlocksByDifficultyBands(-604800)',1);
+                    $band_blocks_7d = db_countBlocksByDifficultyBands($etime-604800, $etime, $bands);
+                    $ut->stopTimer('db_countBlocksByDifficultyBands(-604800)');
+                }
+                $cache->difficulty_bands = ui_BuildDifficultyBandSplit($band_blocks_24h, $band_blocks_7d);
 
                 // average block reward
                 if ($reward_per_block->pow_blocks > 0){

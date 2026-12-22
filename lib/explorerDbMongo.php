@@ -2039,6 +2039,72 @@ use Decimal\Decimal;
         $n = mongo_countDbCollectionQuery("BLOCKS", $query);
         return $n;
     }
+    /* Blocks per difficulty band in a time window, counted in the database.
+     *
+     * The mining cache tallies its 24-hour column in PHP because that window's
+     * blocks are already in memory for other reasons. A seven-day column is not:
+     * on a chain whose reset ladder mines eight thousand blocks in a day, asking
+     * for the week would drag tens of thousands of whole block documents over
+     * the wire on every cache rebuild, every two minutes, to count them and
+     * throw them away. $switch does the same work beside the data and returns
+     * one row per band. The $match is on block_time_sec, which is indexed.
+     *
+     * The bounds come from ui_GetDifficultyBands() already rounded to
+     * processing_precision, so this column and the 24-hour column cannot put
+     * the same block in two different bands.
+     *
+     * Blocks that record no difficulty are excluded in $match rather than left
+     * to the branches: BSON orders null below every number, so a band left open
+     * at the bottom would otherwise collect the genesis block.
+     */
+    function mongo_countBlocksByDifficultyBands($start_time, $end_time, $bands){
+        global $dbm;
+        global $settings;
+
+        $res = array();
+        if (!is_array($bands) || count($bands) == 0) { return $res; }
+
+        $branches = array();
+        foreach ($bands as $band){
+            $tests = array();
+            if (isset($band->from_s) && !is_null($band->from_s)) {
+                array_push($tests, ['$gte' => ['$difficulty', new MongoDB\BSON\Decimal128($band->from_s)]]);
+            }
+            if (isset($band->to_s) && !is_null($band->to_s)) {
+                array_push($tests, ['$lt'  => ['$difficulty', new MongoDB\BSON\Decimal128($band->to_s)]]);
+            }
+            if (count($tests) == 0) { continue; }
+            array_push($branches, ['case' => ['$and' => $tests], 'then' => (string)$band->name]);
+        }
+        if (count($branches) == 0) { return $res; }
+
+        $dbc = new MongoDB\Driver\Command([
+            'aggregate' => 'BLOCKS',
+            'pipeline' => [
+                ['$match'   => [
+                    'block_time_sec' => ['$gte' => $start_time, '$lte' => $end_time],
+                    'difficulty'     => ['$ne' => null]
+                ]],
+                ['$project' => [
+                    '_id'  => 0,
+                    'band' => ['$switch' => ['branches' => $branches, 'default' => null]]
+                ]],
+                ['$group'   => ['_id' => '$band', 'n' => ['$sum' => 1]]]
+            ],
+            'cursor' => ['batchSize' => count($branches) + 2]
+        ]);
+
+        $cursor = $dbm->executeCommand($settings['db_name'], $dbc);
+        foreach ($cursor->toArray() as $row){
+            /* The default branch: a difficulty that fell in a gap between the
+               configured bands. Dropped here, so a ladder with a hole in it
+               shows as columns that do not add up to the block count rather
+               than as an unnamed row on the page. */
+            if (!isset($row->_id) || is_null($row->_id)) { continue; }
+            $res[(string)$row->_id] = (int)$row->n;
+        }
+        return $res;
+    }
     function mongo_getBlockRewardSumByTimeRange($start_time, $end_time, $gte_start = false, $lte_end = true){
         global $dbm;
         global $settings;
