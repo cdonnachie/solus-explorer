@@ -3167,10 +3167,11 @@ class Block {
         $this->block_stats->txNumber             = $this->block_stats->txNumber + $this->tx_count;
         $this->block_stats->blocksSizeTotal     += $block_size;
 
-        if (array_key_exists($this->block_version, $this->block_stats->blockVersions)){
-            $this->block_stats->blockVersions[$this->block_version]++;
+        $b_ver = maskBlockVersion($this->block_version);
+        if (array_key_exists($b_ver, $this->block_stats->blockVersions)){
+            $this->block_stats->blockVersions[$b_ver]++;
         } else {
-            $this->block_stats->blockVersions[$this->block_version] = 1;
+            $this->block_stats->blockVersions[$b_ver] = 1;
         }
 
         if (isset($this->vout_types) && isset($this->block_stats->voutTypes)){

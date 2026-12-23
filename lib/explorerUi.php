@@ -3897,7 +3897,13 @@ use WebSocket\Exception;
         $blk_versions = db_getBlockVersionsAggregatesByGranularity($block_stats->_id,$block_stats->_id+$granularity_sec, $granularity_sec);
         if (count($blk_versions)>0) {
             foreach ($blk_versions as $ver){
-                $block_stats->blockVersions[$ver->_id->v] = $ver->n;
+                // several rolled versions collapse onto one real version: add, never assign
+                $b_ver = maskBlockVersion($ver->_id->v);
+                if (isset($block_stats->blockVersions[$b_ver])) {
+                    $block_stats->blockVersions[$b_ver] += $ver->n;
+                } else {
+                    $block_stats->blockVersions[$b_ver] = $ver->n;
+                }
             }   
         }
  
@@ -4139,16 +4145,20 @@ use WebSocket\Exception;
                 // process blk_versions
                 if (count($blk_versions)>0){
                     //$blockVersions_data = $ref_timestamps;
+                    $ver_seen = array();    // version => true; keeps the dedupe O(1)
                     foreach ($blk_versions as $blkVer){
                         $ts_ms = $blkVer->_id->ts;
-                        $ver = $blkVer->_id->v;
+                        $ver = maskBlockVersion($blkVer->_id->v);
                         $res->blockVersions_data[$ts_ms]["date"] = $ts_ms*1000;
-                        //if (array_key_exists($ts_ms,$res->blockVersions_data)){
-                            $res->blockVersions_data[$ts_ms][$ver] = $blkVer->n;
-                            if (!in_array($ver,$res->blockVersions)){
+                            if (isset($res->blockVersions_data[$ts_ms][$ver])) {
+                                $res->blockVersions_data[$ts_ms][$ver] += $blkVer->n;
+                            } else {
+                                $res->blockVersions_data[$ts_ms][$ver] = $blkVer->n;
+                            }
+                            if (!isset($ver_seen[$ver])){
+                                $ver_seen[$ver] = true;
                                 array_push($res->blockVersions, $ver);
                             }
-                        //}
                     }
                 }
 

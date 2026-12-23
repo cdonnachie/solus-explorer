@@ -57,6 +57,7 @@ timeouts, and the hashrate always comes from `getnetworkhashps`.
 | `burn_addresses` | Addresses and script types (`nulldata`, `Fee Collector`) whose balance counts as burned. |
 | `pow_algos` | Multi-algo chains only; absent by default. Shows which algorithm mined each block. See below. |
 | `difficulty_bands` | Chains that step difficulty between regimes rather than retargeting smoothly; absent by default. Groups recent blocks by the difficulty they were found at. See below. |
+| `block_version_mask` | Chains whose miners roll the block version (BIP320 / AsicBoost); absent by default. Bits to strip before a block is counted in the version histogram. See below. |
 
 ### Proof-of-work algorithms (`pow_algos`)
 
@@ -222,6 +223,50 @@ move tens of thousands of block documents every two minutes.
 
 `title` and `note` are operator text and render escaped. Both are optional; without
 `title` the card reads **Difficulty Split**, and without `note` it has no footnote.
+
+### Block version mask (`block_version_mask`)
+
+Miners on SHA-256 chains commonly use **version rolling** (BIP320, the mechanism
+behind AsicBoost): they treat bits 13-28 of the block version as extra nonce space
+and change them freely while hashing. The version written into the block is then
+close to random, so a chain that looks like it has two or three block versions
+really records thousands of distinct values -- in the worst case a different one
+on almost every block.
+
+That breaks the Block Versions chart on the stats page in two ways. The chart gains
+one series per distinct version, which is unreadable; and `CHAINSTATS` stores one
+key per version per day, so the stats page has to hold a value for every
+(day, version) pair at once. On a busy chain that is millions of entries and the
+page exhausts PHP's memory limit before it renders.
+
+Set the bits to strip:
+
+```php
+"block_version_mask" => 0x1FFFE000,     // BIP320: bits 13-28
+```
+
+Each version is reduced to `version & ~block_version_mask` before it is counted.
+Versions that differ only in the rolled bits collapse into one, and their block
+counts are added together, so the totals are unchanged. Bits 0-12 survive, which
+is where BIP9 soft-fork signalling that matters in practice lives, and so do bits
+29-31, which carry the version's top-level form.
+
+Absent or `0`, nothing is masked and versions are recorded exactly as the daemon
+reports them. Leave it out on any chain whose miners do not roll the version --
+GPU-mined chains (KawPow and similar) and pure proof-of-stake chains do not.
+
+The mask applies in three places: when the loader counts a block into `BLOCKSTATS`,
+when `CHAINSTATS` daily buckets are built, and when the stats page reads either of
+them. The last of these matters when you add the setting to a chain that is already
+synced: rows written before the mask was configured still hold one key per rolled
+version, and masking on read keeps the page working until those rows are rebuilt.
+
+**Changing this setting on a synced chain does not rewrite history.** Existing
+`BLOCKSTATS` and `CHAINSTATS` rows keep the keys they were written with. To get the
+stored data down to the real versions, delete the `CHAINSTATS` collection and let
+`script/loaderMongo-metrics.php` rebuild it -- it walks day by day from genesis and
+can run in stages. `BLOCKSTATS` is only rebuilt by re-syncing, but it is read one
+day at a time, so leaving it as it is costs storage rather than correctness.
 
 ### Block reward schemes (`block_schemes`)
 

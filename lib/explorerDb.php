@@ -1062,6 +1062,22 @@ function db_getUserSession($session){
             }
         }
     }
+    // Strip the bits miners roll from a block version. Chains whose miners use
+    // version rolling (BIP320 / AsicBoost) emit a different version on almost
+    // every block, which turns the block-version histogram into one bucket per
+    // block. settings["block_version_mask"] names the bits to strip -- 0x1FFFE000
+    // for BIP320's bits 13-28. Absent or 0 leaves every version untouched, so a
+    // chain that configures none keeps the versions exactly as the daemon gave
+    // them.
+    function maskBlockVersion($version)
+    {
+        global $settings;
+        if (is_null($version)) { return $version; }
+        if (!isset($settings["block_version_mask"])) { return $version; }
+        $mask = (int)$settings["block_version_mask"];
+        if ($mask === 0) { return $version; }
+        return ((int)$version) & ~$mask;
+    }
     function cbool($value){
         if (is_numeric($value)){
             $v = (int)$value;

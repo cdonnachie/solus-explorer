@@ -163,6 +163,7 @@
                     }
 
                     // iterate through chain_stats
+                    $ver_seen = array();    // version => true; keeps the dedupe O(1)
                     foreach ($chain_stats as $cs){
 
                         // process asset types
@@ -185,8 +186,15 @@
                         // process block versions
                         if (isset($cs->blockVersions)) {
                             foreach((array)$cs->blockVersions as $ver=>$n){
-                                $res->blockVersions_data[$cs->_id][$ver] = $n;
-                                if(!in_array($ver,$res->blockVersions)){array_push($res->blockVersions,$ver);}
+                                // mask here too: CHAINSTATS rows written before the mask
+                                // was configured still hold one key per rolled version
+                                $ver = maskBlockVersion($ver);
+                                if (isset($res->blockVersions_data[$cs->_id][$ver])) {
+                                    $res->blockVersions_data[$cs->_id][$ver] += $n;
+                                } else {
+                                    $res->blockVersions_data[$cs->_id][$ver] = $n;
+                                }
+                                if(!isset($ver_seen[$ver])){$ver_seen[$ver]=true;array_push($res->blockVersions,$ver);}
                             }
                             //unset($cs->blkVersions);
                         }
