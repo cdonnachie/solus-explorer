@@ -115,7 +115,10 @@
     $result['utxoc']['text'] = ($data->counts->vouts < 0) ? 0 : $data->counts->vouts;
 
 // Market data
-    $mm_upd = getTimeSinceTimestamp($data->market_data->timestamp);
+    // A chain with no markets configured has no market_data at all. The three
+    // splitFloat calls below already allow for that; these two did not, and warned
+    // on every overview load. getTimeSinceTimestamp() renders a null as "---".
+    $mm_upd = getTimeSinceTimestamp($data->market_data->timestamp ?? null);
     $cmc_split = splitFloat(
       isset($data->market_data->capitalization->in_usd) ? $data->market_data->capitalization->in_usd : 0,
       $precision,
@@ -158,7 +161,7 @@
 
 // Markets table
     $ms = '';
-    foreach ($data->market_data->metrics as $m){
+    foreach (($data->market_data->metrics ?? []) as $m){
         $p_split = splitFloat($m->latest,$def_precision,$def_precision);
         $v_split = splitFloat($m->quote_volume, $precision, $precision);
         $c_split = splitFloat(@cdec($m->percent_change),2,2);
