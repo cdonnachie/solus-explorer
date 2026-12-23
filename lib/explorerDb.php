@@ -214,6 +214,14 @@ use Decimal\Decimal;
     {
         return mongo_countBlocksByTimeRange($start_time, $end_time,$gte_start, $lte_end);
     }
+    function db_getChainStatsMetricPresence($from_time, $to_time)
+    {
+        return mongo_getChainStatsMetricPresence($from_time, $to_time);
+    }
+    function db_getBlockDifficultyAggregatesByGranularity($from_time, $to_time, $granularity_sec = 86400)
+    {
+        return mongo_getBlockDifficultyAggregatesByGranularity($from_time, $to_time, $granularity_sec);
+    }
     function db_countBlocksByDifficultyBands($start_time, $end_time, $bands)
     {
         return mongo_countBlocksByDifficultyBands($start_time, $end_time, $bands);

@@ -268,6 +268,40 @@ stored data down to the real versions, delete the `CHAINSTATS` collection and le
 can run in stages. `BLOCKSTATS` is only rebuilt by re-syncing, but it is read one
 day at a time, so leaving it as it is costs storage rather than correctness.
 
+### Backfilling difficulty history (`script/backfillDifficulty.php`)
+
+`avgDifficulty` and `avgHashrate` on the stats page come from `CHAINMETRICS`, which
+the metrics loader samples from the daemon every few minutes. That series begins the
+day the explorer was stood up, so a chain added years after its genesis draws two
+Proof-of-Work charts that are empty except for the last few days -- with correctly
+scaled axes, which makes it look broken rather than absent.
+
+Difficulty is recorded in every block, so the history can be rebuilt exactly:
+
+```
+php script/backfillDifficulty.php                     # report only, writes nothing
+php script/backfillDifficulty.php --yes               # fill missing avgDifficulty
+php script/backfillDifficulty.php --yes --hashrate    # also fill avgHashrate
+php script/backfillDifficulty.php --yes --overwrite   # replace measured values too
+```
+
+Hashrate is not stored in a block, but it does not have to be guessed from a target
+block time. `getnetworkhashps` is work divided by time and work per block is
+`difficulty * 2^32`, so summing difficulty across a day and dividing by the day's
+length reconstructs the same quantity the daemon reports. On a chain whose live
+reading was 140.38 TH/s, a day of 842 blocks at difficulty 3,356,000 reconstructs
+140.47 TH/s.
+
+Days the metrics loader has already measured are left alone: a sampled reading is the
+real one and this is a reconstruction. `--overwrite` replaces them, which is only
+worth doing to make an older stretch consistent with a newer one. The current day is
+never written, because its work total divided by a full 86400 reads low until
+midnight.
+
+A day that has blocks but no `CHAINSTATS` row is reported and skipped rather than
+upserted, since the row would hold a difficulty and nothing else. Build the rows
+first by letting the metrics loader run, then backfill.
+
 ### Block reward schemes (`block_schemes`)
 
 Each block is classified PoW or PoS from its reward transaction. The scheme name

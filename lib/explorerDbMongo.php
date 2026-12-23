@@ -2117,6 +2117,64 @@ use Decimal\Decimal;
         }
         return $res;
     }
+    /* Daily difficulty aggregates read straight from the blocks.
+     *
+     * CHAINSTATS normally takes avgDifficulty and avgHashrate from CHAINMETRICS,
+     * which the metrics loader samples from the daemon every few minutes. That
+     * series only exists from the day an explorer was stood up, so every day
+     * before it has no point and the stats page draws an empty chart.
+     *
+     * Difficulty, though, is recorded in every block, so the history can be
+     * rebuilt exactly. sumDifficulty is returned alongside the average because
+     * work done is difficulty * 2^32: summed over a day and divided by the
+     * day's length it reconstructs what getnetworkhashps measures, rather than
+     * approximating it from a target block time.
+     *
+     * One row per bucket, so a six-year chain returns about 2,200 rows.
+     */
+    /* Which days already carry the sampled metrics, read with a projection so the
+     * caller never pulls whole CHAINSTATS documents just to ask a yes/no question.
+     * db_getChainStatsMany() would answer this too, but it reads every field of
+     * every row, which on a chain with thousands of block versions per day is tens
+     * of megabytes to learn nothing.
+     */
+    function mongo_getChainStatsMetricPresence($from_time, $to_time){
+        $query = new MongoDB\Driver\Query(
+            ['_id' => ['$gte' => $from_time, '$lt' => $to_time]],
+            ['projection' => ['_id' => 1, 'avgDifficulty' => 1, 'avgHashrate' => 1],
+             'sort'       => ['_id' => 1]]
+        );
+        $cursor = mongo_execDbQuery($query, "CHAINSTATS");
+        return $cursor->toArray();
+    }
+    function mongo_getBlockDifficultyAggregatesByGranularity($from_time, $to_time, $granularity_sec = 86400){
+        global $dbm;
+        global $settings;
+        $batchsize = floor((($to_time - $from_time) / $granularity_sec) + 2);
+
+        $dbc = new MongoDB\Driver\Command([
+            'aggregate' => 'BLOCKS',
+            'pipeline' => [
+                ['$match'   => [
+                    'block_time_sec' => ['$gte' => $from_time, '$lt' => $to_time],
+                    'difficulty'     => ['$ne' => null]
+                ]],
+                ['$group'   => [
+                    '_id' => ['$subtract' => ['$block_time_sec', ['$mod' => ['$block_time_sec', $granularity_sec]]]],
+                    'blocks'        => ['$sum' => 1],
+                    'avgDifficulty' => ['$avg' => '$difficulty'],
+                    'sumDifficulty' => ['$sum' => '$difficulty'],
+                    'firstBlock'    => ['$min' => '$block_time_sec'],
+                    'lastBlock'     => ['$max' => '$block_time_sec']
+                ]],
+                ['$sort'    => ['_id' => 1]]
+            ],
+            'cursor' => ['batchSize' => $batchsize]
+        ]);
+
+        $cursor = $dbm->executeCommand($settings['db_name'], $dbc);
+        return $cursor->toArray();
+    }
     function mongo_getBlockRewardSumByTimeRange($start_time, $end_time, $gte_start = false, $lte_end = true){
         global $dbm;
         global $settings;
