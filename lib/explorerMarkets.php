@@ -1991,6 +1991,41 @@ use Decimal\Decimal;
 
 
 
+// ---- Nonkyc ----
+    function mkt_getNonkycv1Metrics($base, $quote){
+        $metric  = new stdClass();
+        $metric->exchange = "Nonkyc";
+        $metric->time = date("c");
+        $metric->base  = $base;
+        $metric->quote = $quote;
+        // get ticker
+        // Same route and payload as XeggeX: /api/v2/market/getbysymbol/<COIN>_<PAIRED>.
+        // volumeNumber is the coin's own volume and volumeSecondaryNumber the paired
+        // currency's, which is why they land on quote_volume and base_volume
+        // respectively -- in a markets entry "quote" is the coin and "base" is what it
+        // is priced in. VWAP weights on quote_volume, so swapping these would skew it.
+        try {
+            $response = json_decode(file_get_contents("https://api.nonkyc.io/api/v2/market/getbysymbol/".strtoupper($quote)."_".strtoupper($base)));
+        } catch (Exception $ex){
+        }
+        if (isset($response) && !isset($response->error)){
+            $metric->latest = cmdec(@cdec($response->lastPrice));
+            $metric->percent_change = cmdec(@cdec($response->changePercentNumber));
+            $metric->base_volume = cmdec(@cdec($response->volumeSecondaryNumber));
+            $metric->quote_volume = cmdec(@cdec($response->volumeNumber));
+            $metric->lowest_ask = cmdec(@cdec($response->bestAsk));
+            $metric->highest_bid = cmdec(@cdec($response->bestBid));
+        } else {
+            // an unknown pair answers 200 with {"error":{"code":2001,...}}, not a 404
+            print(PHP_EOL . "Error: failed to request Nonkyc ticker" . PHP_EOL);
+            return null;
+        }
+
+        return $metric;
+    }
+
+
+
 // ---- XT.com ----
     // https://api.xt.com/data/api/v1/getTicker?market=btc_usdt
     // {"high":31900.41,"low":29330.78,"rate":-0.0531,"price":29951.18,"moneyVol":862450094.09664366,"coinVol":28357.587508,"ask":29951.18,"bid":29950.79,"askVol":0.561444,"bidVol":1.058625,"depthTime":1654164637416}

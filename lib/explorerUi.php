@@ -2293,6 +2293,9 @@ use WebSocket\Exception;
                         $link = $m['link']; 
                     } else {
                         switch ($ex) {
+                            case "nonkyc":
+                                return "https://nonkyc.io/market/".strtoupper($quote)."_".strtoupper($base);
+                                break;
                             case "coinbase-pro":
                                 return "https://pro.coinbase.com/trade/".$quote."-".$base;
                                 break;

@@ -392,6 +392,27 @@ the upstream project reads to a visitor as "this explorer is closing".
 | `load_markets` | true | Poll exchanges from the metrics loader. |
 | `markets` | `[]` | List of `["exchange" => ..., "base" => "BTC", "quote" => "<SYM>", "link" => "<url>"]`. |
 | `base_prices` | coinbase-pro BTC-USD and BTC-EUR | Fiat conversion of the base. Only `coinbase-pro` is implemented. |
+
+**A coin with no BTC pair.** The fiat pipeline assumes the base is BTC: `explorerApi.php`
+multiplies the circulating supply by the VWAP, labels the result `BTC`, then multiplies
+that by `base_prices["USD"]`. List only stablecoin pairs and point `base_prices` at the
+stablecoin instead, so the multiplier is about 1.00 and the USD figure is right:
+
+```php
+"markets" => [
+    ["exchange" => "nonkyc", "base" => "USDT", "quote" => "<SYM>", "link" => "..."],
+],
+"base_prices" => [
+    ["exchange" => "coinbase-pro", "fiat" => "USD", "base" => "USDT"],
+],
+```
+
+The `BTC` key in the API response then carries the stablecoin figure under the wrong
+name, which matters only to something reading `/api` directly.
+
+**Never list pairs in different currencies together.** VWAP sums `latest * quote_volume`
+across every market with no check on what currency `latest` is in, so a USDT pair and a
+DOGE pair average into one meaningless number. Pick one pairing currency.
 | `markets_overview_days` | 14 | Chart window. |
 | `vwap_enabled`, `vwap_color` | true | Volume-weighted average price line. |
 
@@ -399,8 +420,8 @@ Exchange identifiers accepted by the loader: `coinbase-pro`, `binance`, `bittrex
 `bitfinex`, `bitforex`, `birake`, `coinex`, `coinsbit.io`, `crex24`, `deliondex`,
 `dex-trade`, `escodex`, `exchangeassets`, `exmo`, `finexbox`, `graviex`, `hitbtc`,
 `hotbit`, `huobi`, `kukoin`, `livecoin`, `mercatox`, `okex`, `poloniex`, `probit`,
-`quan2um`, `quantadex`, `southxchange`, `stex`, `tradeogre`, `tradesatoshi`,
-`vcc`, `whitebit`, `xeggex`, `xt.com`. Many of these venues no longer exist; a dead
+`nonkyc`, `quan2um`, `quantadex`, `southxchange`, `stex`, `tradeogre`,
+`tradesatoshi`, `vcc`, `whitebit`, `xeggex`, `xt.com`. Many of these venues no longer exist; a dead
 market only produces an empty data point. `quantadex` and `escodex` use a websocket
 to `bitshares.openledger.info`.
 

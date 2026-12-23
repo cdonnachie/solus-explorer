@@ -621,6 +621,13 @@
                                 array_push($market_metric->metrics,$mmetric);
                                 print("Done".PHP_EOL);
                             }
+                        } else if ($market["exchange"] == "nonkyc"){
+                            print(str_pad(" Collecting Nonkyc (".$market["base"].") metric...",60," "));
+                            $mmetric = mkt_getNonkycv1Metrics($market["base"],$market["quote"]);
+                            if (!empty($mmetric)){
+                                array_push($market_metric->metrics,$mmetric);
+                                print("Done".PHP_EOL);
+                            }
                         }
                     }
                 }
