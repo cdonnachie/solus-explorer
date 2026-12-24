@@ -183,7 +183,13 @@ has been rounded to `processing_precision`, and these constants are small: a flo
 way, and also survives the chain changing the constant between releases —
 Cheetahcoin's floor was `0.0025` in an earlier build and is `0.0019999` today. An
 exact match would empty the column on either change, silently. Ladder rungs are
-integers, so rounding cannot touch them and `power_of` is safe to match exactly.
+integers, so rounding cannot touch them and `power_of` is safe to match exactly --
+but only because both windows compare numerically. The database matches the rung
+list with `$in` on `Decimal128`, and the explorer renders both the block's
+difficulty and each rung at `processing_precision` before comparing the strings.
+Neither compares decimal objects directly: php-decimal's `==` compares precision
+as well as value, and its string form keeps trailing zeros, so a stored
+`4194304.00000000` and a rung `4194304` are one number that fails both tests.
 
 A floor band holds only for as long as the chain's floor has been where it is now:
 Cheetahcoin's `< 0.01` is right back to block 3,548,577 and not before it. The card's

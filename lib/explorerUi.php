@@ -1535,6 +1535,25 @@ use WebSocket\Exception;
                 $band->values_s = array();
                 foreach ($values as $rung) { array_push($band->values_s, (string)@cmdec($rung)); }
             }
+            /* The same rungs a third time, rendered at processing_precision and
+               keyed for lookup, for the window counted in PHP.
+               php-decimal keeps trailing zeros in its string form and compares
+               precision as well as value, so a stored 4194304.00000000 and a
+               rung 4194304 are one number wearing two strings and are not equal
+               under == . Rendering both at one fixed scale reduces the test to a
+               string compare that neither scale nor precision can fool. Derived
+               from values_s, so these are the very numbers the database matches,
+               and keyed rather than listed so classifying a block costs one hash
+               probe instead of a walk down the ladder. */
+            $band->values_f = null;
+            if (!is_null($band->values_s)) {
+                $band->values_f = array();
+                foreach ($band->values_s as $rung_s) {
+                    $rf = @cdec($rung_s);
+                    if (is_null($rf)) { continue; }
+                    $band->values_f[$rf->toFixed((int)$settings["processing_precision"])] = true;
+                }
+            }
             array_push($cached, $band);
         }
         return $cached;
@@ -1545,21 +1564,36 @@ use WebSocket\Exception;
        gap the bands leave. The first listed band that contains the value wins,
        so an operator can order from the bottom up and let the last run open. */
     function ui_GetBlockDifficultyBand($difficulty) {
+        global $settings;
         if (is_null($difficulty)) { return null; }
         $bands = ui_GetDifficultyBands();
         if (count($bands) == 0) { return null; }
 
         $d = @cdec($difficulty);
         if (is_null($d)) { return null; }
+        /* Rungs are matched on the fixed-scale rendering, not with == .
+         *
+         * Comparing two Decimals with == compares their precision as well as
+         * their value, and the two sides arrive by different routes: cdec()
+         * builds $d from the stored Decimal128 with no precision argument, so it
+         * carries php-decimal's default, while a rung is built from a numeric
+         * string and carries arbitrary_precision. Equal value, unequal
+         * precision, and == was false for every rung of every block, always --
+         * so a ladder band could never match, and its blocks fell through to
+         * whichever later band was open enough to take them. On Cheetahcoin that
+         * put a reset's entire output in Normal while the database, which
+         * matches numerically, counted it as Reset: one card, two answers.
+         *
+         * $d_key is built on demand, so a chain configuring no ladder pays
+         * nothing for any of this.
+         */
+        $d_key = null;
         foreach ($bands as $band) {
             if (!is_null($band->from) && $d <  $band->from) { continue; }
             if (!is_null($band->to)   && $d >= $band->to)   { continue; }
-            if (!is_null($band->values)) {
-                $on_rung = false;
-                foreach ($band->values as $rung) {
-                    if ($d == $rung) { $on_rung = true; break; }
-                }
-                if (!$on_rung) { continue; }
+            if (!is_null($band->values_f)) {
+                if (is_null($d_key)) { $d_key = $d->toFixed((int)$settings["processing_precision"]); }
+                if (!isset($band->values_f[$d_key])) { continue; }
             }
             return $band->name;
         }
