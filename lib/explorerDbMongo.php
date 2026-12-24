@@ -1999,7 +1999,17 @@ use Decimal\Decimal;
         $cursor = mongo_execDbQuery($query, "BLOCKS");
         return $cursor->toArray();
     }
-    function mongo_getBlocksByTimeRange($start_time, $end_time, $sort_asc = false, $gte_start = false, $lte_end = true){
+    /* Blocks in a time window.
+     *
+     * $fields, when given, is a Mongo projection. Left out, the whole block
+     * document comes back, which is what the callers that read transactions
+     * and reward fields rely on, so their behaviour is untouched. A caller
+     * wanting only a scalar or two can name them and skip the rest: a reset
+     * day on a chain with a difficulty ladder puts eight thousand blocks in
+     * this window, and dragging whole documents for all of them is the same
+     * memory shape that took the chain stats page down.
+     */
+    function mongo_getBlocksByTimeRange($start_time, $end_time, $sort_asc = false, $gte_start = false, $lte_end = true, $fields = null){
         if ($gte_start) {
             $scond = '$gte';
         } else {
@@ -2015,9 +2025,13 @@ use Decimal\Decimal;
         } else {
             $sortorder = -1;
         }
+        $options = ['sort' => ['block_ix' => $sortorder]];
+        if (!is_null($fields)) {
+            $options['projection'] = $fields;
+        }
         $query = new MongoDB\Driver\Query(
             ['block_time_sec' => [$scond => $start_time, $econd => $end_time]],
-            ['sort' => ['block_ix' => $sortorder]]
+            $options
         );
         $cursor = mongo_execDbQuery($query, "BLOCKS");
         return $cursor->toArray();

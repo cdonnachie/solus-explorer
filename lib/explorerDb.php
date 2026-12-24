@@ -206,9 +206,9 @@ use Decimal\Decimal;
     {
         return mongo_getFirstBlocks($limit, $skip, $filter);
     }
-    function db_getBlocksByTimeRange($start_time, $end_time, $sort_asc = false, $gte_start = false, $lte_end = true)
+    function db_getBlocksByTimeRange($start_time, $end_time, $sort_asc = false, $gte_start = false, $lte_end = true, $fields = null)
     {
-        return mongo_getBlocksByTimeRange($start_time, $end_time, $sort_asc, $gte_start, $lte_end);
+        return mongo_getBlocksByTimeRange($start_time, $end_time, $sort_asc, $gte_start, $lte_end, $fields);
     }
     function db_countBlocksByTimeRange($start_time, $end_time, $gte_start = false, $lte_end = true)
     {

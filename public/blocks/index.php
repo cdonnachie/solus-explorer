@@ -87,7 +87,10 @@
               <?php $et = time();
                     $st = $et - 86400;
                     $tt->createTimer('db_getBlocksByTimeRange',0,true);
-                    $db_btr = db_getBlocksByTimeRange($st,$et,true,true); 
+                    // The card below reads a count, and the chart reads two scalars
+                    // per block. On a reset day this window holds thousands of blocks,
+                    // so ask for the two fields rather than the whole document each.
+                    $db_btr = db_getBlocksByTimeRange($st,$et,true,true,true,['block_ix' => 1, 'block_time_sec' => 1]); 
                     $tt->stopTimer('db_getBlocksByTimeRange');
                     $tt->createTimer('getTimeSinceLastExplorerBlock',0,true);
                     $db_tslb = getTimeSinceLastExplorerBlock();
@@ -179,7 +182,13 @@
                         label: 'Last Block Spacing',
                         data: [
                           <?php 
-                              if (count($db_btr)>0){
+                              // A spacing needs a predecessor to subtract. With one
+                              // block in the window there is none, and count-2 indexes
+                              // -1: PHP 8 warns twice and then plots the raw timestamp,
+                              // one point near 1.8e9 that flattens every real point
+                              // onto the axis. A chain stalled against a difficulty
+                              // reset is exactly how that window arises.
+                              if (count($db_btr)>1){
                                 echo "{x:" . ($db_btr[count($db_btr) - 1]->block_ix) . ",y:" . ($db_btr[count($db_btr) - 1]->block_time_sec - $db_btr[count($db_btr) - 2]->block_time_sec ) . "},";
                               }
                           ?>
