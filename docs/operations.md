@@ -366,6 +366,7 @@ by hand are the only data that cannot be regenerated; `tools/exportTagsAndAliase
 | `script/createAdminUser.php` | `script/` | create or reset an admin user |
 | `script/gencert.sh <fqdn>` | any | self-signed ED25519 certificate for an upstream listener |
 | `script/shadowBackfill.php [--yes]` | any | Gold Rush backfill |
+| `script/loaderGeoIp.php [--yes\|--test <ip>]` | any | fill the peer map's IP-to-country table, monthly from cron |
 | `script/refreshCoinbaseTags.php` | any | recompute `BLOCKS.coinbase_tag` on indexed blocks, no reindex |
 | `tools/vwap_recalc.php` | `tools/` | back-fill VWAP on old `MARKETS` records |
 | `tools/exportTagsAndAliases.php` | `tools/` | export hand-entered tags and aliases |

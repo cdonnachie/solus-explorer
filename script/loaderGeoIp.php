@@ -55,8 +55,21 @@
 
     if (!geo_enabled()){
         print("peer_geolocation is off, so this chain has no GEOIP to fill.".PHP_EOL);
-        print("Set \"peer_geolocation\" => true in settings.php, run script/create.php to".PHP_EOL);
-        print("create the collections, then run this again.".PHP_EOL);
+        print("Set \"peer_geolocation\" => true in settings.php, then run this again.".PHP_EOL);
+        exit(1);
+    }
+
+    /* The feature's two collections, made here rather than by script/create.php,
+       which provisions a whole host and wants root to do it. Turning the map on
+       is one script, and a second run says nothing because nothing is missing. */
+    try {
+        $made = db_ensurePeerCollections();
+        if (count($made) > 0){
+            print("Collections : created ".implode(", ", $made).PHP_EOL);
+        }
+    } catch (Exception $e) {
+        print("Cannot create the PEERS and GEOIP collections: ".$e->getMessage().PHP_EOL);
+        print("Check that db_user in settings.php has readWrite on db_name.".PHP_EOL);
         exit(1);
     }
 

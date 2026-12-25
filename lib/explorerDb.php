@@ -1143,6 +1143,10 @@ function db_getUserSession($session){
     }
 
     // GEOIP / PEERS -- the network page's peer map (settings "peer_geolocation")
+    function db_ensurePeerCollections() : array
+    {
+        return mongo_ensurePeerCollections();
+    }
     function db_getGeoIpBuild() : int
     {
         return mongo_getGeoIpBuild();

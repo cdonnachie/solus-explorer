@@ -854,6 +854,32 @@ use Decimal\Decimal;
         }
 
     }
+    /* Creates PEERS and GEOIP if they are missing, for an explorer that is
+     * already running.
+     *
+     * mongo_checkCollections() above also creates them, but it is reached
+     * through script/create.php, which provisions a whole host: it wants root,
+     * asks about certificates and reloads Apache. None of that is needed to add
+     * two collections to a live chain, so the geo loader calls this instead and
+     * an operator turning the feature on runs one script rather than two.
+     *
+     * Returns the names it created, so the caller can say so once and stay
+     * quiet on every later run. */
+    function mongo_ensurePeerCollections() : array {
+        global $dbm, $settings;
+        $made = array();
+        $cols = mongo_listDbCollections();
+        foreach (array("PEERS", "GEOIP") as $col){
+            if (array_key_exists($col, $cols)) { continue; }
+            if ($col === "PEERS"){
+                mongo_createPeersCollection($dbm, $settings["db_name"], $col);
+            } else {
+                mongo_createGeoIpCollection($dbm, $settings["db_name"], $col);
+            }
+            $made[] = $col;
+        }
+        return $made;
+    }
     function mongo_createProblemlogCollection($dbm, $db_name, $col){
             //create collection
         $cmd = array();

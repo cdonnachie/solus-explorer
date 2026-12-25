@@ -70,6 +70,11 @@ Two pieces of data, both filled by scripts rather than by a page:
   the row so that rendering the card costs a single aggregate and no geo lookups
   at all.
 
+Both collections are created by the geo loader's first run, so turning the map on
+is a settings key and one command. `script/create.php` also creates them, but that
+script provisions a whole host and wants root to do it, which is more than adding
+two collections to a chain that is already serving.
+
 A run of the geo loader writes a whole new build beside the live one and only
 then moves a marker document, so a download that fails halfway changes nothing
 and the previous build keeps answering. Addresses move between countries slowly;

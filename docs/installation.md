@@ -447,14 +447,9 @@ instead loses the block-by-block trace but not the operational record.
 Only if `peer_geolocation` is set, see [configuration.md](configuration.md). The
 network page then shows where the chain's peers are.
 
-The collections come from the same script as every other one, so after setting the
-key:
-
-```bash
-cd /var/www/<sym> && php script/create.php
-```
-
-Then fill the address-to-country table once by hand, to see it work:
+Set the key, then run the loader once by hand. It creates the two collections it
+needs on a host that is already running, so there is nothing to provision and no
+reason to run this as root:
 
 ```bash
 cd /var/www/<sym> && php script/loaderGeoIp.php --yes
