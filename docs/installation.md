@@ -442,6 +442,46 @@ The loader also records each run in the `LOADERLOG` collection, which is what
 `/admin-console/loaderlog/` reads, so redirecting the cron output to `/dev/null`
 instead loses the block-by-block trace but not the operational record.
 
+### 11.1 Peer map (optional)
+
+Only if `peer_geolocation` is set, see [configuration.md](configuration.md). The
+network page then shows where the chain's peers are.
+
+The collections come from the same script as every other one, so after setting the
+key:
+
+```bash
+cd /var/www/<sym> && php script/create.php
+```
+
+Then fill the address-to-country table once by hand, to see it work:
+
+```bash
+cd /var/www/<sym> && php script/loaderGeoIp.php --yes
+```
+
+It downloads two CSV files of about 10 and 13 MB, loads roughly 550,000 ranges, and
+finishes by looking up three well-known addresses so a silent failure cannot pass for
+success. Nothing is switched over until the last row is in, so a run that fails
+leaves the previous table serving.
+
+Add one line to the crontab. Monthly is plenty -- addresses move between countries
+slowly, and a stale table degrades to "Unknown" rather than to a wrong answer:
+
+```cron
+0 4 1 * *     cd /var/www/<sym> && php script/loaderGeoIp.php --yes > /dev/null 2>&1
+```
+
+Peers themselves need no cron entry: `loaderMongo-blocks.php` records them on each
+run, which is why the map wants a window rather than a snapshot. The card fills over
+`peer_window_hours` and says so while it is empty.
+
+To check a single address against the live table:
+
+```bash
+cd /var/www/<sym> && php script/loaderGeoIp.php --test 8.8.8.8
+```
+
 ## 12. Firewall
 
 Only 80, 443, your SSH port and the coin's P2P port need to be public. MongoDB
@@ -468,6 +508,7 @@ ufw --force enable
 | Browser `https://<fqdn>/` | overview page with block list and hashrate |
 | Browser `https://<fqdn>/admin-console/` | login works, dashboard shows CPU, RAM and daemon status |
 | `mongosh <db_name> --eval 'db.LOADERLOG.countDocuments()'` | grows with every block |
+| `php /var/www/<sym>/script/loaderGeoIp.php --test 8.8.8.8` | `US (United States of America)`, only with `peer_geolocation` |
 
 Common first-run problems are listed in [operations.md](operations.md#7-troubleshooting).
 

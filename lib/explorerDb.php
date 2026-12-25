@@ -1142,6 +1142,44 @@ function db_getUserSession($session){
         return $prefix.$res;
     }
 
+    // GEOIP / PEERS -- the network page's peer map (settings "peer_geolocation")
+    function db_getGeoIpBuild() : int
+    {
+        return mongo_getGeoIpBuild();
+    }
+    function db_setGeoIpBuild(int $build, int $rows) : bool
+    {
+        return mongo_setGeoIpBuild($build, $rows);
+    }
+    function db_insertGeoIpRanges(int $build, array $rows) : int
+    {
+        return mongo_insertGeoIpRanges($build, $rows);
+    }
+    function db_deleteGeoIpBuildsExcept(int $build) : int
+    {
+        return mongo_deleteGeoIpBuildsExcept($build);
+    }
+    function db_lookupIpCountry(string $key, int $ver, int $build) : ?string
+    {
+        return mongo_lookupIpCountry($key, $ver, $build);
+    }
+    function db_getPeerGeoBuilds(array $ips) : array
+    {
+        return mongo_getPeerGeoBuilds($ips);
+    }
+    function db_upsertPeers(array $rows) : int
+    {
+        return mongo_upsertPeers($rows);
+    }
+    function db_getPeerCountryCounts(int $since) : array
+    {
+        return mongo_getPeerCountryCounts($since);
+    }
+    function db_prunePeers(int $before) : int
+    {
+        return mongo_prunePeers($before);
+    }
+
 ////   INIT PROCEDURE ////
     global $settings;
     global $dbm;

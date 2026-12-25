@@ -227,3 +227,27 @@ html {
 .operator-contacts > .operator-contact > .default-category {
   margin-right: 0.4rem;
 }
+/* Network page peer map. Every colour is a fill attribute written by the page,
+   so a skin that overrides nothing still gets the chain's own palette and only
+   the box needs describing here. */
+.peer-map {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.peer-map-note {
+  max-width: 78ch;          /* the caveat is prose, and prose needs a line length */
+}
+.peer-chart {
+  /* .chart-container only sets position, and Chart.js with
+     maintainAspectRatio off draws into whatever height the box has -- which,
+     without this, is none. Stated here rather than matched to the map with
+     jQuery like the chart above it, because a legend of a dozen countries needs
+     a floor the map's aspect ratio cannot promise at every breakpoint. */
+  height: 320px;
+}
+@media (min-width: 992px) {
+  .peer-chart {
+    height: 380px;
+  }
+}

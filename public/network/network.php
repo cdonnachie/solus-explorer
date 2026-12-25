@@ -154,6 +154,133 @@
 </section>
 <!--/Section: Button icon-->
 
+<?php if (geo_enabled()): ?>
+<?php
+  /* Peer geography. One aggregate over PEERS, which the block loader fills and
+     which already carries each address's country, so this card costs a single
+     query and no geo lookups at all. */
+  $geo = geo_getGeography();
+  $geo_hours = (int)round($geo->window / 3600);
+
+  /* Top countries by name, the tail gathered into one slice. A legend with
+     sixty entries is a legend nobody reads, and the map already shows the
+     tail. Unknown goes last and is never folded into Other: a peer the
+     database could not place is a different fact from a peer in a small
+     country, and hiding it would make the slices look more certain than they
+     are.
+
+     How many countries get their own slice is decided by the chain's palette,
+     not picked. getChartColors() cannot return more colours than the palette
+     holds, so asking for more slices than that does not produce a longer
+     legend -- it produces several slices in the same default grey, which reads
+     as one category and is worse than folding them into Other honestly. One
+     slot is kept back for Other. */
+  $geo_pal = (isset($settings["chart_colors"]) && is_array($settings["chart_colors"]))
+             ? count($settings["chart_colors"]) : 8;
+  $GEO_TOP = max(3, $geo_pal - 1);
+  $geo_labels = array();
+  $geo_values = array();
+  $geo_other  = 0;
+  $geo_ix     = 0;
+  foreach ($geo->counts as $geo_cc => $geo_n){
+    if ($geo_ix < $GEO_TOP){
+      array_push($geo_labels, geo_countryName($geo_cc));
+      array_push($geo_values, (int)$geo_n);
+    } else {
+      $geo_other += (int)$geo_n;
+    }
+    $geo_ix++;
+  }
+  if ($geo_other > 0){ array_push($geo_labels, "Other"); array_push($geo_values, $geo_other); }
+
+  /* Colours for the country slices only. Unknown is appended afterwards in a
+     neutral that is deliberately not in the palette: it is not a place, and a
+     chain colour would make it read as one. */
+  $geo_colors = getChartColors(count($geo_labels), 1, true);
+  if (!is_array($geo_colors)) { $geo_colors = array(); }
+  while (count($geo_colors) < count($geo_labels)) { array_push($geo_colors, "rgba(158,158,158,0.85)"); }
+  if ($geo->unknown > 0){
+    array_push($geo_labels, "Unknown");
+    array_push($geo_values, (int)$geo->unknown);
+    array_push($geo_colors, "rgba(158,158,158,0.75)");
+  }
+
+  $geo_keys = "";
+  foreach ($geo_labels as $geo_l){
+    $geo_keys .= json_encode((string)$geo_l, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_HEX_AMP).",";
+  }
+  $geo_vals = implode(",", $geo_values);
+  $geo_cols = '"'.implode('","', $geo_colors).'"';
+?>
+<!--Section: Peer locations-->
+<section>
+  <!--Grid row-->
+  <div class="row">
+    <!--Grid column I-->
+    <div class="col-md-12 flex-col mb-4">
+      <div class="card col-12 p-0">
+        <div class="card-header primary-color card-header-text py-2 text-left">
+          <span class="h6 h6-responsive"><i class="fas fa-globe-americas" aria-hidden="true"></i> PEER LOCATIONS </span>
+          <span class="float-right font-small"><?php echo number_format($geo->total)." peer".($geo->total == 1 ? "" : "s")." seen in the last ".$geo_hours." hours"; ?></span>
+        </div>
+        <!--Card content-->
+        <div class="row my-0 px-3 pb-3">
+          <div class="<?php echo ($geo->total == 0) ? "col-12" : "col-xl-7 col-lg-7 col-md-12"; ?> mt-3 pt-3">
+            <?php echo geo_renderMap($geo); ?>
+            <p class="small primary-text mt-3 mb-0 peer-map-note">
+              <?php if ($geo->total == 0): ?>
+                No peers recorded yet. The block loader records them as it runs, so this
+                fills in over the next <?php echo $geo_hours; ?> hours. If it stays empty,
+                check that script/loaderGeoIp.php has loaded a database.
+              <?php else: ?>
+                Indicative only. This is where <em>this node's</em> peers are, which is
+                biased towards its own corner of the network, and an address is placed by
+                where it is registered: a node behind a VPN, or one of the many that live
+                in a data centre, shows where the server is rather than where anybody is.
+              <?php endif; ?>
+            </p>
+          </div>
+          <div class="col-xl-5 col-lg-5 col-md-12 mt-3 pt-3">
+            <?php if (count($geo_labels) > 0): ?>
+            <div class="chart-container peer-chart text-center" id="geoChartContainer">
+              <canvas id="dcPeerCountries"></canvas>
+            </div>
+            <script>
+              var ctxGeo = document.getElementById('dcPeerCountries').getContext('2d');
+              var geoConfig = new Chart(ctxGeo, {
+                type: 'doughnut',
+                data: {
+                  labels: [<?php echo $geo_keys; ?>],
+                  datasets: [{
+                    data: [<?php echo $geo_vals; ?>],
+                    backgroundColor:  [<?php echo $geo_cols; ?>],
+                    hoverBorderWidth: 1,
+                    hoverBorderColor: [<?php echo $geo_cols; ?>],
+                  }]
+                },
+                options: {
+                  maintainAspectRatio: false,
+                  responsive: true,
+                  legend: {
+                    display: true,
+                    position: 'right',
+                  },
+                }
+              });
+            </script>
+            <?php endif; ?>
+          </div>
+        </div>
+        <!--/.Card content-->
+      </div>
+    </div>
+    <!--/Grid column I-->
+  </div>
+  <!--/Grid row-->
+</section>
+<!--/Section: Peer locations-->
+<?php endif; ?>
+
 <!--Section: Peer list icon-->
 <section>
   <!--Grid row-->

@@ -43,6 +43,71 @@ timeouts, and the hashrate always comes from `getnetworkhashps`.
 | `gethashps_multiplier` | 1.0 | Multiplies the reported hashrate (for daemons that report in a different unit). |
 | `show_private_peers` | false | Whether peers on private address ranges appear on `/network/`. Left false, a peer on 10/8, 172.16/12, 192.168/16, 127/8, 169.254/16, 100.64/10 (carrier NAT and Tailscale), `fc00::/7`, `fe80::/10` or `::1` is dropped from the peer tables, the client and protocol charts, the connection counts and the addnode list, including `/api/getconnectioncount/` and `/api/getaddnodelist/`. Those peers are the operator's own machines, and `/network/` is public. `.onion`, `.i2p` and `.cjdns` peers are not IP literals and are always shown. Set it true only where the whole network is private, such as a regtest or lab chain, which would otherwise leave the page empty. |
 
+## Peer map
+
+The network page can show where the chain's peers are: a world map shaded by
+peer count, and a doughnut of countries beside it. Off by default, because it
+costs two collections and a monthly cron entry.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `peer_geolocation` | false | Turns the whole feature on. Left false, `PEERS` and `GEOIP` are never created, the loader never calls into it, and the card does not render. |
+| `peer_window_hours` | 24 | How far back the card counts, clamped to 1..168. The card's heading says which window it used. |
+| `peer_retention_days` | 7 | How long a peer row outlives its last sighting before the loader prunes it. Never less than the window. |
+| `geoip_sources` | the CC0 database below | Array keyed 4 and 6 with a CSV URL each. Only override to use a different database. |
+
+Two pieces of data, both filled by scripts rather than by a page:
+
+- **`GEOIP`** holds address ranges against country codes. `script/loaderGeoIp.php
+  --yes` fills it from
+  [`@ip-location-db/geo-whois-asn-country`](https://github.com/sapics/ip-location-db),
+  which is built from registry whois and published geofeeds and released under
+  CC0-1.0, so it carries no attribution condition on a public page. Any database
+  in the same shape will do: CSV, no header, `start,end,CC` per row, one file per
+  address family.
+- **`PEERS`** holds one row per address the block loader has seen, with the
+  country resolved when the address was first placed. The country is cached on
+  the row so that rendering the card costs a single aggregate and no geo lookups
+  at all.
+
+A run of the geo loader writes a whole new build beside the live one and only
+then moves a marker document, so a download that fails halfway changes nothing
+and the previous build keeps answering. Addresses move between countries slowly;
+monthly is plenty.
+
+Peers are recorded by `script/loaderMongo-blocks.php`, not by the network page.
+A page that recorded peers would be sampling the explorer's visitors rather than
+the chain's day, and would make a public request pay for an RPC call and a write.
+
+The lookup is one indexed read. Ranges are stored as fixed-width hex strings cut
+by `inet_pton`, which sorts them in address order, so finding the range an
+address falls in is "the greatest start at or below it", then one comparison
+against that range's end. That shortcut assumes a range starting earlier cannot
+be the answer, which is not true of a database holding nested ranges, and the
+published database holds about 6,600 of them. It is sound here because those
+children are packed against their parent rather than scattered through it. That
+was measured, not assumed: 400,000 addresses drawn at random from real ranges,
+every one answered by the single read and every answer equal to a full backward
+scan's. Swap in a database built differently and that is the property to
+re-check.
+
+What the card does **not** mean: it is not where the chain's users are. It is
+where this node's peers are, biased towards its own corner of the network, and
+an address is placed by where it is registered -- so a peer behind a VPN, or one
+of the many that live in a data centre, shows where the server is. The card says
+so beneath the map. Peers on private ranges never reach it, because
+`getPeersInfo()` has already dropped them unless `show_private_peers` is set, and
+a Tor or I2P peer has no address to place and is counted as Unknown.
+
+`public/img/world-map.svg` carries one element per country, keyed `pm-` plus the
+ISO 3166-1 alpha-2 code. A country too small to see at the rendered width gets a
+marker instead of its outline -- Singapore and Hong Kong hold a real share of
+most chains' nodes and are each a fraction of a pixel across, so without that
+the map would quietly drop the countries it most needs to show. Colours are
+written onto the elements as `fill` attributes from the chain's own
+`chart_colors`, so the map matches the doughnut beside it, needs nothing from a
+skin, and is not subject to the Content-Security-Policy.
+
 ## Chain definition
 
 | Key | Meaning |

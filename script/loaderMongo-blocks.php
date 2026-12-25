@@ -633,6 +633,21 @@
     ui_CreateMiningCache();
     $ct->stopTimer('ui_CreateMiningCache()',null);
 
+    /* network peers -- who this node is talking to, for the peer map.
+       One RPC call and one bulk write per session, and a country lookup only
+       for an address this build has not placed yet, so a session that meets no
+       new peers costs two round trips. Here rather than on the network page
+       because a page that recorded peers would be sampling the explorer's
+       visitors instead of the chain's day, and would make a public request pay
+       for an RPC call and a write. */
+    if (geo_enabled()){
+        $ct->createTimer('geo_recordPeers()',1,true);
+        $gp = geo_recordPeers();
+        $ct->stopTimer('geo_recordPeers()',null);
+        print("  peers seen ".$gp->seen.", resolved ".$gp->resolved.", pruned ".$gp->pruned.
+              ($gp->build == 0 ? " (no geo database loaded yet)" : "").PHP_EOL);
+    }
+
     // gold rush (shadow ledger)
     if (shadow_enabled()){
         $ct->createTimer('ui_CreateGoldRushCache()',1,true);

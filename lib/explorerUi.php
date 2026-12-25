@@ -6,6 +6,8 @@ use WebSocket\Exception;
   include_once __DIR__ . '/common.php';
   // shadow ledger (Gold Rush) helpers - inert unless "shadow_accounting" is enabled
   include_once __DIR__ . '/loaderShadow.php';
+  // peer geography helpers - inert unless "peer_geolocation" is enabled
+  include_once __DIR__ . '/peerGeo.php';
 
   /**
    * A quantum (post-quantum migration) address is a native witness v16 program, rendered as a

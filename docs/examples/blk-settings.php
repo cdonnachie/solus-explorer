@@ -141,6 +141,16 @@
         "show_private_peers"    => false,               // list peers on private ranges on /network/ and in the addnode list
         "gethashps_multiplier"  => 1.0,                 // scales getnetworkhashps
 
+    // Peer map on /network/ -- where the chain's peers are, over a rolling window.
+    // Needs an IP-to-country table: run script/create.php to add the collections,
+    // then script/loaderGeoIp.php --yes to fill it, monthly from cron thereafter.
+    // Off here: it is an extra collection and an extra cron entry, so it should be
+    // a decision rather than a default.
+        //"peer_geolocation"    => true,
+        //"peer_window_hours"   => 24,                  // how far back the card looks, 1..168
+        //"peer_retention_days" => 7,                   // how long a peer row outlives its last sighting
+        //"geoip_sources"       => [4 => "https://...ipv4.csv", 6 => "https://...ipv6.csv"],
+
     // Masternodes -- Blackcoin has none. The leading "!" disables the list.
         "list_masternodes_method"   => "!listmasternodes",
         "masternode_collateral"     => 0,

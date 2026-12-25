@@ -152,6 +152,25 @@ use Decimal\Decimal;
             print("  Collection LOADERLOG already exists \n");
         } 
 
+            /* PEERS, GEOIP -- the network page's peer map, which needs both:
+               the geo table to turn an address into a country, and the peer
+               table to remember which addresses were seen in the last day.
+               Neither is created unless "peer_geolocation" is on, so an
+               operator who has never heard of the feature carries no extra
+               collections and no extra indexes. */
+        if (isset($settings["peer_geolocation"]) && $settings["peer_geolocation"]){
+            if (!array_key_exists("PEERS", $cols)) {
+                mongo_createPeersCollection($dbm, $db_name, "PEERS");
+            } else {
+                print("  Collection PEERS already exists \n");
+            }
+            if (!array_key_exists("GEOIP", $cols)) {
+                mongo_createGeoIpCollection($dbm, $db_name, "GEOIP");
+            } else {
+                print("  Collection GEOIP already exists \n");
+            }
+        }
+
             // APILOG
         if (!array_key_exists("APILOG", $cols)) {
             mongo_createApiLogCollection($dbm, $db_name, "APILOG");
@@ -770,6 +789,58 @@ use Decimal\Decimal;
             ], [
                 "name" => "ip_version_nonunique",
                 "key" => ["ip_version" => 1],
+                "unique" => false,
+                "ns" => $db_name . "." . $col,
+            ]],
+        ]);
+        $res = $dbm->executeCommand($db_name, $command);
+        $ec = $res->toArray()[0];
+        if ($ec->ok == 1) {
+            print("    Indexes for collection " . $col . " created \n");
+        } else {
+            print("    Indexes creation for collection " . $col . " failed \n");
+        }
+
+    }
+    /* The IP-to-country range table behind the network page's peer map.
+     *
+     * One document per address range, with "s" and "e" the first and last
+     * address of the range as a fixed-width lower-case hex string: eight
+     * characters for IPv4, thirty-two for IPv6, exactly what bin2hex() of
+     * inet_pton() produces. Fixed width is the whole trick -- it makes the
+     * strings sort in address order, so finding the range an address falls in
+     * is one indexed descending scan for the greatest "s" at or below it,
+     * rather than a walk or a pair of range tests.
+     *
+     * "b" is the build number. A refresh writes a whole new build beside the
+     * live one and only then moves the marker, so a load that dies halfway
+     * leaves the previous build answering. That is why the build leads the
+     * index ahead of the sort field: every lookup pins one build.
+     */
+    function mongo_createGeoIpCollection($dbm, $db_name, $col){
+            //create collection
+        $cmd = array();
+        $cmd["create"] = (string)$col;
+        $dbc = new MongoDB\Driver\Command($cmd);
+        $res = $dbm->executeCommand($db_name, $dbc);
+        $ec = $res->toArray()[0];
+        if ($ec->ok == 1) {
+            print("  Collection " . $col . " created \n");
+        } else {
+            print("  Collection " . $col . " creation failed \n");
+            die();
+        }
+            //create index
+        $command = new MongoDB\Driver\Command([
+            "createIndexes" => $col,
+            "indexes" => [[
+                "name" => "geo_range_lookup",
+                "key" => ["v" => 1, "b" => 1, "s" => -1],
+                "unique" => false,
+                "ns" => $db_name . "." . $col,
+            ], [
+                "name" => "geo_build_nonunique",
+                "key" => ["b" => 1],
                 "unique" => false,
                 "ns" => $db_name . "." . $col,
             ]],
@@ -6629,4 +6700,170 @@ use Decimal\Decimal;
             }
             
         }
+
+  // GEOIP -- IP-to-country ranges, and PEERS -- the peers seen over a window.
+  // Both are inert unless "peer_geolocation" is set: the collections are not
+  // even created without it, and every function here answers emptily when they
+  // are missing, so nothing on a chain without the feature reaches a query.
+
+    /* The build the lookups should read.
+     *
+     * Held in a marker document rather than worked out from the data, because a
+     * refresh is only finished when this moves. 0 means no build has ever
+     * completed, and every lookup below then answers null rather than reading a
+     * half-written table. */
+    function mongo_getGeoIpBuild() : int {
+        global $dbm, $settings;
+        try {
+            $query = new MongoDB\Driver\Query(['_id' => 'build'], ['limit' => 1]);
+            $cur = $dbm->executeQuery($settings['db_name'].".GEOIP", $query);
+            foreach ($cur as $row){ return (int)$row->b; }
+        } catch (Exception $e) {
+        }
+        return 0;
+    }
+    /* Moves the marker. Called once, by the loader, after the last range of a
+       build is safely written. */
+    function mongo_setGeoIpBuild(int $build, int $rows) : bool {
+        global $dbm, $settings;
+        $bulk = new MongoDB\Driver\BulkWrite();
+        $bulk->update(['_id' => 'build'],
+                      ['$set' => ['v' => 0, 'b' => $build, 'rows' => $rows, 'loaded_sec' => time()]],
+                      ['upsert' => true]);
+        $r = $dbm->executeBulkWrite($settings['db_name'].".GEOIP", $bulk);
+        return ($r->getMatchedCount() + $r->getUpsertedCount()) >= 1;
+    }
+    /* Ranges for one build, in batches. $rows are ['s'=>hex,'e'=>hex,'c'=>CC,'v'=>4|6]. */
+    function mongo_insertGeoIpRanges(int $build, array $rows) : int {
+        global $dbm, $settings;
+        if (count($rows) == 0) { return 0; }
+        $bulk = new MongoDB\Driver\BulkWrite();
+        foreach ($rows as $row){
+            $row['b'] = $build;
+            $bulk->insert($row);
+        }
+        return (int)$dbm->executeBulkWrite($settings['db_name'].".GEOIP", $bulk)->getInsertedCount();
+    }
+    /* Everything that is not the live build, plus nothing else: the marker
+       document is v 0 with no "b" test to match, so it is never swept. */
+    function mongo_deleteGeoIpBuildsExcept(int $build) : int {
+        global $dbm, $settings;
+        $bulk = new MongoDB\Driver\BulkWrite();
+        $bulk->delete(['b' => ['$ne' => $build], 'v' => ['$in' => [4, 6]]]);
+        return (int)$dbm->executeBulkWrite($settings['db_name'].".GEOIP", $bulk)->getDeletedCount();
+    }
+    /* The country an address sits in, or null.
+     *
+     * $key is bin2hex(inet_pton($ip)) and $ver its address family. One indexed
+     * read: the greatest range start at or below the address. The end test is
+     * then a single comparison rather than a second query -- and it is a string
+     * comparison, which is only sound because every key in the collection is
+     * the same width for its family.
+     *
+     * Taking the greatest start as the only candidate assumes a range that
+     * starts earlier cannot be the answer, which is not true of a database
+     * holding nested ranges, and the published database does hold them: about
+     * 6,600 of its IPv4 ranges sit inside another. It is sound here because
+     * those children are packed against their parent rather than scattered
+     * through it, so the greatest start at or below an address always covers
+     * that address. Measured rather than assumed: 400,000 addresses drawn at
+     * random from real ranges, 200,000 per family, every one answered by this
+     * single read and every answer equal to a full backward scan's. Swap in a
+     * database built differently and that is the property to re-check. */
+    function mongo_lookupIpCountry(string $key, int $ver, int $build) : ?string {
+        global $dbm, $settings;
+        if ($build <= 0 || ($ver !== 4 && $ver !== 6)) { return null; }
+        try {
+            $query = new MongoDB\Driver\Query(
+                ['v' => $ver, 'b' => $build, 's' => ['$lte' => $key]],
+                ['sort' => ['s' => -1], 'limit' => 1, 'projection' => ['_id' => 0, 'e' => 1, 'c' => 1]]
+            );
+            $cur = $dbm->executeQuery($settings['db_name'].".GEOIP", $query);
+            foreach ($cur as $row){
+                /* Below the greatest start but past that range's end: an
+                   address in a hole the database does not cover. */
+                if (!isset($row->e) || strcmp((string)$row->e, $key) < 0) { return null; }
+                return isset($row->c) ? (string)$row->c : null;
+            }
+        } catch (Exception $e) {
+        }
+        return null;
+    }
+    /* What is already known about these addresses, so a loader run resolves a
+       country only for a peer it has not placed under the live geo build.
+       Returns ip => build the stored country came from. */
+    function mongo_getPeerGeoBuilds(array $ips) : array {
+        global $dbm, $settings;
+        $res = array();
+        if (count($ips) == 0) { return $res; }
+        try {
+            $query = new MongoDB\Driver\Query(
+                ['peer_ip' => ['$in' => array_values($ips)]],
+                ['projection' => ['_id' => 0, 'peer_ip' => 1, 'geo_build' => 1]]
+            );
+            foreach ($dbm->executeQuery($settings['db_name'].".PEERS", $query) as $row){
+                $res[(string)$row->peer_ip] = isset($row->geo_build) ? (int)$row->geo_build : 0;
+            }
+        } catch (Exception $e) {
+        }
+        return $res;
+    }
+    /* One row per address, keyed on the unique peer_ip index.
+     *
+     * $rows carry last_seen and the fields the page reads. first_seen is set on
+     * insert only, so an address that has been around for months keeps the date
+     * it first appeared. A row whose country is not being refreshed this run
+     * omits country and geo_build entirely rather than writing null over a
+     * good answer. */
+    function mongo_upsertPeers(array $rows) : int {
+        global $dbm, $settings;
+        if (count($rows) == 0) { return 0; }
+        $bulk = new MongoDB\Driver\BulkWrite();
+        foreach ($rows as $row){
+            $ip = (string)$row['peer_ip'];
+            unset($row['peer_ip']);
+            $bulk->update(['peer_ip' => $ip],
+                          ['$set' => $row, '$setOnInsert' => ['peer_ip' => $ip, 'first_seen' => (int)$row['last_seen']]],
+                          ['upsert' => true]);
+        }
+        $r = $dbm->executeBulkWrite($settings['db_name'].".PEERS", $bulk);
+        return (int)($r->getModifiedCount() + $r->getUpsertedCount());
+    }
+    /* Peers seen since a moment, counted by country. "" is a peer the geo table
+       could not place; the page shows it as Unknown rather than dropping it,
+       because a country column that silently omits peers is worse than one that
+       admits it does not know. */
+    function mongo_getPeerCountryCounts(int $since) : array {
+        global $dbm, $settings;
+        $res = array();
+        try {
+            $dbc = new MongoDB\Driver\Command([
+                'aggregate' => 'PEERS',
+                'pipeline'  => [
+                    ['$match' => ['last_seen' => ['$gte' => $since]]],
+                    ['$group' => ['_id' => ['$ifNull' => ['$country', '']], 'n' => ['$sum' => 1]]],
+                    ['$sort'  => ['n' => -1, '_id' => 1]]
+                ],
+                'cursor' => ['batchSize' => 256]
+            ]);
+            foreach ($dbm->executeCommand($settings['db_name'], $dbc)->toArray() as $row){
+                $res[(string)$row->_id] = (int)$row->n;
+            }
+        } catch (Exception $e) {
+        }
+        return $res;
+    }
+    /* Addresses older than a moment. The page only ever looks back a day, so
+       rows past the retention window are dead weight on a collection the loader
+       writes to on every run. */
+    function mongo_prunePeers(int $before) : int {
+        global $dbm, $settings;
+        try {
+            $bulk = new MongoDB\Driver\BulkWrite();
+            $bulk->delete(['last_seen' => ['$lt' => $before]]);
+            return (int)$dbm->executeBulkWrite($settings['db_name'].".PEERS", $bulk)->getDeletedCount();
+        } catch (Exception $e) {
+        }
+        return 0;
+    }
 ?>
