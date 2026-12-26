@@ -154,6 +154,55 @@
         return $res;
     }
 
+    /* Countries for the addresses in a live getpeerinfo() snapshot, for the
+     * peer tables, as address => country code ("" when it cannot be placed).
+     *
+     * The block loader has already resolved nearly every one of these, so this
+     * is one read of PEERS rather than a geo lookup per row. A peer that
+     * connected since the last loader run has no row yet; that address falls
+     * through to a lookup of its own, which is why the live build is fetched
+     * lazily -- a page where the cache answers everything, which is the usual
+     * one, makes exactly one query.
+     */
+    function geo_peerCountries(array $ips) : array {
+        $out = array();
+        if (!geo_enabled()) { return $out; }
+        $want = array();
+        foreach ($ips as $ip){
+            $ip = (string)$ip;
+            if ($ip !== "") { $want[$ip] = true; }
+        }
+        if (count($want) == 0) { return $out; }
+
+        $out   = db_getPeerCountries(array_keys($want));
+        $build = null;
+        foreach (array_keys($want) as $ip){
+            if (array_key_exists($ip, $out)) { continue; }
+            if (is_null($build)) { $build = db_getGeoIpBuild(); }
+            if ($build <= 0) { break; }
+            $k = geo_ipSortKey($ip);
+            $out[$ip] = is_null($k) ? "" : (string)db_lookupIpCountry($k->key, $k->version, $build);
+        }
+        return $out;
+    }
+
+    /* The country tag that follows an address in the peer tables.
+     *
+     * Deliberately not a column of its own. The country is a property of the
+     * address rather than of the node answering on it -- a peer behind a VPN,
+     * or in a rented rack, is tagged with where the address is registered and
+     * not with where anybody is -- and sitting it against the address says so.
+     * A heading of its own would quietly promote a guess to a field.
+     *
+     * Empty for an address with no answer, so a row says nothing rather than
+     * saying "Unknown" thirty times down a table.
+     */
+    function geo_countryTag($cc) : string {
+        $cc = strtoupper(trim((string)$cc));
+        if (!preg_match('/^[A-Z]{2}$/', $cc)) { return ""; }
+        return " <span class=\"peer-cc\" title=\"".h(geo_countryName($cc))."\">&middot; ".$cc."</span>";
+    }
+
     /* What the page draws: peers per country over the window.
      *
      * ->counts   country code => peers, descending, known countries only
@@ -311,7 +360,7 @@
             "CF" => "Central African Republic",
             "CG" => "Republic of the Congo",
             "CH" => "Switzerland",
-            "CI" => "Cote d'Ivoire",
+            "CI" => "Côte d'Ivoire",
             "CK" => "Cook Islands",
             "CL" => "Chile",
             "CM" => "Cameroon",
@@ -469,7 +518,7 @@
             "SO" => "Somalia",
             "SR" => "Suriname",
             "SS" => "South Sudan",
-            "ST" => "Sao Tome and Principe",
+            "ST" => "São Tomé and Príncipe",
             "SV" => "El Salvador",
             "SX" => "Sint Maarten (Dutch part)",
             "SY" => "Syrian Arab Republic",
@@ -486,7 +535,7 @@
             "TO" => "Tonga",
             "TR" => "Türkiye",
             "TT" => "Trinidad and Tobago",
-            "TW" => "Taiwan, Province of China",
+            "TW" => "Taiwan",
             "TZ" => "United Republic of Tanzania",
             "UA" => "Ukraine",
             "UG" => "Uganda",

@@ -6834,6 +6834,28 @@ use Decimal\Decimal;
         }
         return $res;
     }
+    /* The cached country for each of a set of addresses, for the peer tables.
+     *
+     * Only rows that carry a country come back. A row recorded while no geo
+     * build was live has no country field at all, and leaving it out here lets
+     * the caller tell "we looked and the table does not cover it" (country "")
+     * apart from "nobody has looked yet", which it can still resolve itself. */
+    function mongo_getPeerCountries(array $ips) : array {
+        global $dbm, $settings;
+        $res = array();
+        if (count($ips) == 0) { return $res; }
+        try {
+            $query = new MongoDB\Driver\Query(
+                ['peer_ip' => ['$in' => array_values($ips)], 'country' => ['$exists' => true]],
+                ['projection' => ['_id' => 0, 'peer_ip' => 1, 'country' => 1]]
+            );
+            foreach ($dbm->executeQuery($settings['db_name'].".PEERS", $query) as $row){
+                $res[(string)$row->peer_ip] = isset($row->country) ? (string)$row->country : '';
+            }
+        } catch (Exception $e) {
+        }
+        return $res;
+    }
     /* One row per address, keyed on the unique peer_ip index.
      *
      * $rows carry last_seen and the fields the page reads. first_seen is set on

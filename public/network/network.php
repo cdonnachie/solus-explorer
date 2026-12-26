@@ -24,6 +24,16 @@
   $peers = getPeersInfo();
   $con = count($peers->outbound) + count($peers->inbound);
   $gpi_time = milliseconds() - $stime;
+  /* Countries for the peer tables below. One read for the whole page, and an
+     empty array when the feature is off, so both loops stay the same shape. */
+  $peer_cc = array();
+  if (geo_enabled()){
+    $peer_ips = array();
+    foreach (array_merge($peers->outbound, $peers->inbound) as $p){
+      if (!empty($p->ip)) { array_push($peer_ips, (string)$p->ip); }
+    }
+    $peer_cc = geo_peerCountries($peer_ips);
+  }
 ?>
 <!--Section: Button icon-->
 <section>
@@ -317,7 +327,8 @@
                 foreach ($peers->outbound as $peer){
                   $ping_ms = splitFloat($peer->pingtime*1000, 0, 0);
                   if ($ping_ms->whole > 300) { $ping_color = ' text-danger'; } else {$ping_color = '';}
-                  echo "<tr><td class='text-left p-1'>".$peer->ip.':'.$peer->port."</td>";
+                  $cc = isset($peer_cc[(string)$peer->ip]) ? geo_countryTag($peer_cc[(string)$peer->ip]) : "";
+                  echo "<tr><td class='text-left p-1'>".$peer->ip.':'.$peer->port.$cc."</td>";
                   echo "<td class='text-center p-1'>". $peer->protocol."</td>";
                   echo "<td class='text-center p-1'>". h($peer->client)."</td>";
                   echo "<td class='text-center ".$ping_color." p-1'>".$ping_ms->whole."</td>";
@@ -363,7 +374,8 @@
                 foreach ($peers->inbound as $peer){
                   $ping_ms = splitFloat($peer->pingtime*1000, 0, 0);
                   if ($ping_ms->whole > 300) { $ping_color = ' text-danger'; } else {$ping_color = '';}
-                  echo "<tr><td class='text-left p-1'>".$peer->ip.':'.$peer->port."</td>";
+                  $cc = isset($peer_cc[(string)$peer->ip]) ? geo_countryTag($peer_cc[(string)$peer->ip]) : "";
+                  echo "<tr><td class='text-left p-1'>".$peer->ip.':'.$peer->port.$cc."</td>";
                   echo "<td class='text-center p-1'>". $peer->protocol."</td>";
                   echo "<td class='text-center p-1'>". h($peer->client)."</td>";
                   echo "<td class='text-center ".$ping_color." p-1'>".$ping_ms->whole."</td>";

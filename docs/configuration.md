@@ -70,6 +70,13 @@ Two pieces of data, both filled by scripts rather than by a page:
   the row so that rendering the card costs a single aggregate and no geo lookups
   at all.
 
+The outbound and inbound peer tables further down the same page carry the
+country code beside each address, read from the same cached rows rather than
+looked up again, so the whole page costs one extra query. It is a tag against
+the address and not a column of its own: the country is a property of the
+address, not of the node answering on it, and a heading would promote a guess
+to a field.
+
 Both collections are created by the geo loader's first run, so turning the map on
 is a settings key and one command. `script/create.php` also creates them, but that
 script provisions a whole host and wants root to do it, which is more than adding

@@ -1171,6 +1171,10 @@ function db_getUserSession($session){
     {
         return mongo_getPeerGeoBuilds($ips);
     }
+    function db_getPeerCountries(array $ips) : array
+    {
+        return mongo_getPeerCountries($ips);
+    }
     function db_upsertPeers(array $rows) : int
     {
         return mongo_upsertPeers($rows);

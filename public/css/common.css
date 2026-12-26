@@ -238,6 +238,14 @@ html {
 .peer-map-note {
   max-width: 78ch;          /* the caveat is prose, and prose needs a line length */
 }
+.peer-cc {
+  /* The country code beside a peer address in the tables below the map. Dimmed
+     because it is derived from the address rather than reported by the peer,
+     and should not read as equal in weight to the address it qualifies. */
+  opacity: 0.6;
+  font-size: 0.9em;
+  letter-spacing: 0.02em;
+}
 .peer-chart {
   /* .chart-container only sets position, and Chart.js with
      maintainAspectRatio off draws into whatever height the box has -- which,
