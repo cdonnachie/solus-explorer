@@ -177,7 +177,7 @@
         "nav_image"         => "img/local/blk-navback.jpg", // side menu background
         // Gold ramp, dark to light, to match the stylesheet.
         "chart_colors"      => ["#6d5019", "#7f5f1d", "#916f22", "#a37f28", "#b8912f", "#c7a450", "#d6b876", "#e4cb9c", "#f0dcb8"],
-        "named_colors"      => ["danger" => "#d34f5c", "warning" => "#f5ca4a", "success" => "#42a759", "info" => "#886622", "primary" => "#1a1810", "secondary" => "#6a6058", "light" => "#f5f2ee", "dark" => "#38342a"],
+        "named_colors"      => ["danger" => "#a8575f", "warning" => "#f5ca4a", "success" => "#507c5a", "info" => "#886622", "primary" => "#1a1810", "secondary" => "#6a6058", "light" => "#f5f2ee", "dark" => "#38342a"],
         "amcharts_license_key" => "",      // commercial amCharts 4 license key
 
         // No "skin_colors" block: blk-style-n.css declares its own :root and would

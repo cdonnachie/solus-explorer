@@ -50,9 +50,22 @@ class rpcClient {
 		                           CURLE_PARTIAL_FILE, CURLE_COULDNT_RESOLVE_HOST], true)){
 			return true;
 		}
-		// 5xx and 429 are the daemon being busy rather than refusing.
+		// A 5xx with no RPC error in it is the endpoint or something in front of
+		// it failing, which is worth another go. A 5xx that DOES carry an RPC
+		// error is handled by isTransientRpcCode() instead and never reaches
+		// here: Bitcoin Core answers ordinary, permanent refusals with 500.
 		if ($http_code >= 500 || $http_code == 429){ return true; }
 		return false;
+	}
+
+	/** Whether the daemon's own refusal is worth repeating. */
+	private function isTransientRpcCode($code){
+		// -28 RPC_IN_WARMUP: loading the block index or verifying blocks, which
+		// ends on its own. -9 RPC_CLIENT_NOT_CONNECTED and -10
+		// RPC_CLIENT_IN_INITIAL_DOWNLOAD are the node not being ready yet.
+		// Everything else -- no such transaction, bad parameter, unknown block --
+		// will fail identically however many times it is asked.
+		return in_array((int)$code, [-28, -9, -10], true);
 	}
 
 	public function __call($method,$parameters) {
@@ -124,7 +137,24 @@ class rpcClient {
 				return $res;
 			}
 			if ($http_code >= 400){
-				$res = $this->errorResponse(5, "http status ".$http_code." from rpc endpoint");
+				// Bitcoin Core sends the real JSON-RPC error IN the body of a 4xx
+				// or 5xx -- "No such mempool or blockchain transaction", and so on
+				// -- so reading the status alone throws away the only part anybody
+				// can act on. Parse first; fall back to the status line only when
+				// there is nothing to parse, which is what a proxy's error page or
+				// a truncated read looks like.
+				$parsed = json_decode((string)$body);
+				if (is_object($parsed) && isset($parsed->error) && is_object($parsed->error)
+				    && isset($parsed->error->message)){
+					$res = $this->errorResponse(
+						isset($parsed->error->code) ? $parsed->error->code : 5,
+						(string)$parsed->error->message);
+					$res->error->http = $http_code;
+					$res->error->transient = $this->isTransientRpcCode($res->error->code);
+					return $res;
+				}
+				$res = $this->errorResponse(5, "http status ".$http_code." from rpc endpoint"
+					.(strlen((string)$body) ? ": ".substr(trim((string)$body), 0, 200) : ""));
 				$res->error->transient = $this->isTransient(0, $http_code);
 				return $res;
 			}

@@ -36,17 +36,22 @@
  * and badge-default (#7a7260) now clear AA against white instead of the
  * ~2:1 the original values gave.
  *
- * Status colours are deliberately untouched: success, warning and danger have
- * to stay green, yellow and red to mean anything.
+ * Status colours keep their meanings: success, warning and danger have to stay
+ * green, yellow and red to mean anything. Two of them did get darker, though.
+ * badge-success was #fff on #42a759, which is 3.04:1, and badge-danger #fff on
+ * #d34f5c, which is 4.16:1 -- both short of AA at badge size. They now carry
+ * neox-style-n.css's values, #507c5a at 4.80:1 and #a8575f at 5.01:1: same hues,
+ * dark enough to read, and already in use on another chain rather than invented
+ * here.
  */
   :root {
     --primary: #1a1810;   /* 3d7-99c */
     --secondary: #6a6058; /* 6c7-57d */
     --muted: #9e9e9e;
-    --success: #42a759;   /* 42a-759 */
+    --success: #507c5a;   /* 42a-759 */
     --info: #886622;      /* f15-b22 */
     --warning: #f5ca4a;   /* f5c-a4a */
-    --danger: #d34f5c;    /* d34-f5c */
+    --danger: #a8575f;    /* d34-f5c */
     --light: #f5f2ee;     /* f8f-9fa */
     --dark: #1a1810;      /* 3f5-c80 */
     --chart-dark: #b31633; /* ---- */
@@ -471,7 +476,7 @@
     color: #fff !important; }
   
   .solus-skin .badge-danger {
-    background-color: #d34f5c !important;
+    background-color: #a8575f !important;
     color: #fff !important; }
   
   .solus-skin .badge-warning {
@@ -479,7 +484,7 @@
     color: #fff !important; }
   
   .solus-skin .badge-success {
-    background-color: #42a759 !important;
+    background-color: #507c5a !important;
     color: #fff !important; }
   
   .solus-skin .badge-info {
@@ -509,10 +514,10 @@
       color: #6d5019 !important; }
     
     .text-danger {
-      color: #d34f5c !important; }
+      color: #a8575f !important; }
     
     a.text-danger:hover, a.text-danger:focus {
-      color: #af303d !important; }
+      color: #83444a !important; }
     
     .text-warning {
       color: #f5ca4a !important; }
@@ -521,10 +526,10 @@
       color: #b8911c !important; }
     
     .text-success {
-      color: #42a759 !important; }
+      color: #507c5a !important; }
     
     a.text-success:hover, a.text-success:focus {
-      color: #2f7940 !important; }
+      color: #3a5a41 !important; }
     
     .text-info {
       color: #886622 !important; }
@@ -634,13 +639,13 @@
     background-color: #1a1810 !important;}
   
   .solus-skin .danger-color {
-    background-color: #d34f5c !important;}
+    background-color: #a8575f !important;}
   
   .solus-skin .warning-color {
     background-color: #f5ca4a !important;}
   
   .solus-skin .success-color {
-    background-color: #42a759 !important;}
+    background-color: #507c5a !important;}
   
   .solus-skin .info-color {
     background-color: #886622 !important;}
