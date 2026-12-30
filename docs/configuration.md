@@ -510,10 +510,10 @@ the upstream project reads to a visitor as "this explorer is closing".
 | `markets` | `[]` | List of `["exchange" => ..., "base" => "BTC", "quote" => "<SYM>", "link" => "<url>"]`. |
 | `base_prices` | coinbase-pro BTC-USD and BTC-EUR | Fiat conversion of the base. Only `coinbase-pro` is implemented. |
 
-**A coin with no BTC pair.** The fiat pipeline assumes the base is BTC: `explorerApi.php`
-multiplies the circulating supply by the VWAP, labels the result `BTC`, then multiplies
-that by `base_prices["USD"]`. List only stablecoin pairs and point `base_prices` at the
-stablecoin instead, so the multiplier is about 1.00 and the USD figure is right:
+**A coin with no BTC pair.** The fiat pipeline multiplies the circulating supply by the
+VWAP, then multiplies that by `base_prices["USD"]`. List only stablecoin pairs and point
+`base_prices` at the stablecoin instead, so the multiplier is about 1.00 and the USD
+figure is right:
 
 ```php
 "markets" => [
@@ -524,8 +524,18 @@ stablecoin instead, so the multiplier is about 1.00 and the USD figure is right:
 ],
 ```
 
-The `BTC` key in the API response then carries the stablecoin figure under the wrong
-name, which matters only to something reading `/api` directly.
+Everything that names the pairing currency then follows `markets`, via
+`marketBaseSymbol()` in `lib/common.php`: the tile captions on the overview and markets
+pages, the price chart's axis and series on the stats page, the per-address value
+popover, the masternode collateral column, and the currency key in
+`getmarketcapitalization`. Set the pair and the labels say `USDT`.
+
+Before 2.0.323 every one of those said `BTC` literally, so a correct USDT price of 1.00
+was announced as "BTC PRICE (USD)" — which reads as a catastrophic fault in the data
+rather than a wrong caption. The same assumption had a quieter half: `max_price` and the
+top-level `percent_change` in `getLatestMarketsData()` only updated for a metric whose
+base was the string `BTC`, so on a stablecoin-only chain they stayed at zero. If you are
+reading figures recorded before 2.0.323, those two are not to be trusted.
 
 **NestEx names the sides the other way round.** Its `/cg/tickers` calls the coin the
 `base_currency` and what the coin is priced in the `target_currency`, which is the

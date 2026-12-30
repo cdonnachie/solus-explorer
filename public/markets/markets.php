@@ -15,6 +15,9 @@
   date_default_timezone_set($settings["timezone"]);
   $precision = (int)$settings["overview_precision"];
   $def_precision = (int)$settings["default_precision"];
+  // What the coin is priced in, per the configured markets. Every caption below
+  // said "BTC" literally, which is wrong for a chain with only a stablecoin pair.
+  $mkt_base = marketBaseSymbol();
 ?>
 <?php 
   $stime = milliseconds();
@@ -96,7 +99,7 @@
 
           <div class="col-md-9 col-9 text-right">
             <h2 class="ml-1 mt-3 h2-responsive mb-0 font-weight-bold <?php if ($mmold) { echo "grey-text";} ?>"><?php echo $avp_split->whole.".".$avp_split->fraction; ?></h2>
-            <p class="font-small h4-responsive primary-text">AVERAGE PRICE (BTC)</p>
+            <p class="font-small h4-responsive primary-text"><?php echo "AVERAGE PRICE (".h($mkt_base).")"; ?></p>
 
           </div>
         </div>
@@ -134,7 +137,7 @@
         <!--Card content-->
         <div class="row my-0 pr-3 pl-3">
           <div class="mb-2 col-12 text-right">
-            <span class="font-small pr-3 h6-responsive grey-text">24H Volume (BTC)</span>
+            <span class="font-small pr-3 h6-responsive grey-text"><?php echo "24H Volume (".h($mkt_base).")"; ?></span>
             <span class="font-small font-up m-0 h6-responsive font-weight-bold <?php if ($mmold) { echo "grey-text";} else { echo "dark-grey-text"; } ?>"><?php echo $bvol_split->whole.".".$bvol_split->fraction.""; ?></span>
           </div>
         </div>
@@ -157,7 +160,7 @@
 
           <div class="col-md-9 col-9 text-right">
             <h2 class="ml-1 mt-3 h2-responsive mb-0 font-weight-bold <?php if (!$bcs) { echo "grey-text";} ?>"><?php echo $bcap_split->whole."."; ?><small><?php echo $bcap_split->fraction; ?></small></h2>
-            <p class="font-small h4-responsive primary-text"><?php echo "CAPITALIZATION (BTC)"; ?></p>
+            <p class="font-small h4-responsive primary-text"><?php echo "CAPITALIZATION (".h($mkt_base).")"; ?></p>
           </div>
         </div>
         <!--Card content-->
@@ -181,12 +184,12 @@
         <!--Card Data-->
         <div class="row pr-3 pl-3">
           <div class="col-md-3 col-3 text-left">
-            <a type="button" class="btn-floating btn-md primary-color btn-fl-color accent-2 ml-0" ><i class="fab fa-btc card-icon-text" aria-hidden="true"></i></a>
+            <a type="button" class="btn-floating btn-md primary-color btn-fl-color accent-2 ml-0" ><i class="<?php echo $mkt_base === "BTC" ? "fab fa-btc" : "fas fa-coins"; ?> card-icon-text" aria-hidden="true"></i></a>
           </div>
 
           <div class="col-md-9 col-9 text-right">
             <h2 class="ml-1 mt-3 h2-responsive mb-0 font-weight-bold <?php if (!$bcs) { echo "grey-text";} ?>">$&nbsp;<?php echo $uprc_split->whole."."; ?><small><?php echo $uprc_split->fraction; ?></small></h2>
-            <p class="font-small h4-responsive primary-text"><?php echo "BTC PRICE (USD)"; ?></p>
+            <p class="font-small h4-responsive primary-text"><?php echo h($mkt_base)." PRICE (USD)"; ?></p>
           </div>
         </div>
         <!--Card content-->
@@ -222,7 +225,7 @@
                     <th class="th-sm font-weight-bold text-right">Highest Bid</th>
                     <th class="th-sm font-weight-bold text-right">Lowest Ask</th>
                     <th class="th-sm font-weight-bold text-right">Volume<?php echo " (".$settings["coin_symbol"].")" ?></th>
-                    <th class="th-sm font-weight-bold text-right">Volume (BTC)</th>
+                    <th class="th-sm font-weight-bold text-right"><?php echo "Volume (".h($mkt_base).")"; ?></th>
                   </thead>
                   <tbody>
                     <?php 
@@ -380,7 +383,7 @@
               scales: {
                 yAxes: [{
                   scaleLabel: {
-                    labelString: 'Price (BTC)',
+                    labelString: 'Price (<?php echo h($mkt_base); ?>)',
                     display: true,
                   },
                   ticks: {

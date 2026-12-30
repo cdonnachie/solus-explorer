@@ -470,7 +470,12 @@ use Decimal\Decimal;
                     $btc = cdec(0); $usd = cdec(0); $eur = cdec(0);
                     if(!empty($db_mm)){
                       $btc = @cdec($coin_circulation) * @cdec($db_mm->avg_price);
-                      $mcap->currencies['BTC'] = $btc->toFixed($precision);
+                      /* Keyed by the currency the figure is actually in. On a
+                         BTC-paired chain this is still 'BTC' and nothing moves;
+                         on a stablecoin-only chain the key used to say BTC over
+                         a USDT number, which is the one thing a caller cannot
+                         detect for itself. */
+                      $mcap->currencies[marketBaseSymbol()] = $btc->toFixed($precision);
                       if (isset($db_mm->base_prices["USD"]) && !is_null($db_mm->base_prices["USD"])){
                         $usd = $btc * @cdec($db_mm->base_prices["USD"]);
                         $mcap->currencies['USD'] = $usd->toFixed(2);

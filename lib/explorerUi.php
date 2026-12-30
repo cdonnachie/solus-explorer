@@ -3375,6 +3375,12 @@ use WebSocket\Exception;
         $markets->base_changes = array();
         $price_num = @cdec(0);
         $avg_pcent_num = @cdec(0);
+        /* max_price and min_price used to test $metric->base == 'BTC' literally,
+           so on a chain whose only pair is a stablecoin neither ever updated:
+           max_price stayed at 0 and the top-level percent_change with it. The
+           test was always meant to be "priced in the currency this explorer
+           reports in", which is what the configured base says. */
+        $base_sym = marketBaseSymbol();
 
 
         $db_mm = db_getLastMarketsMetric();
@@ -3384,14 +3390,14 @@ use WebSocket\Exception;
           if (count($mm->metrics)>0){
             foreach($mm->metrics as $metric){
                 if (@cdec($markets->min_price)== -1){ $markets->min_price = @cdec($metric->latest);}
-                if (@cdec($metric->latest) > ($markets->max_price) && $metric->base == 'BTC'){
+                if (@cdec($metric->latest) > ($markets->max_price) && strtoupper((string)$metric->base) === $base_sym){
                     $markets->max_price = @cdec($metric->latest);
                     $markets->percent_change = @cdec($metric->percent_change);
                 }
                 if (!is_null($metric->quote_volume)&&@cdec($metric->quote_volume)!=0){
                     $avg_pcent_num += (@cdec($metric->percent_change)/100)*@cdec($metric->quote_volume);
                 }
-                if (@cdec($metric->latest) < ($markets->min_price) && $metric->base == 'BTC'){
+                if (@cdec($metric->latest) < ($markets->min_price) && strtoupper((string)$metric->base) === $base_sym){
                     $markets->min_price = @cdec($metric->latest);
                 }
                 if (!is_null($metric->latest) && !is_null($metric->base_volume)) {

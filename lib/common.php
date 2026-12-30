@@ -5,7 +5,7 @@
  * Released under the MIT License, see LICENSE in the repository root.
  */
     global $version;
-    $version="2.0.322";
+    $version="2.0.323";
     global $project_url;
     $project_url = "https://github.com/cryptoscope-io/solus-explorer";
     // URL folder of the admin area: public/admin-console/.
@@ -84,5 +84,33 @@
     function random_hex($byte_length){
         $bytes = random_bytes($byte_length);
         return bin2hex($bytes);
+    }
+
+    /* The currency the coin is priced in, as named by the markets that are
+     * actually configured.
+     *
+     * The whole fiat pipeline was written when every coin had a BTC pair, so
+     * "BTC" was hard-coded into the tile captions, the chart axes, the address
+     * popover and the max/min comparisons in getLatestMarketsData(). A chain
+     * with only a stablecoin pair -- docs/configuration.md, "A coin with no BTC
+     * pair" -- then reads correctly in value and wrongly in every label: a
+     * USDT price of 1.00 is announced as "BTC PRICE (USD)" and looks like a
+     * catastrophic error in the data rather than in the caption.
+     *
+     * The first configured market decides it. Mixing pairing currencies is
+     * already forbidden, because VWAP averages across markets without checking
+     * what "latest" is denominated in, so there is only ever one right answer
+     * here -- and taking the first is the same assumption VWAP itself makes.
+     * Falls back to BTC, which is what every caption said before. */
+    function marketBaseSymbol(){
+        global $settings;
+        if (isset($settings['markets']) && is_array($settings['markets'])){
+            foreach ($settings['markets'] as $m){
+                if (is_array($m) && isset($m['base']) && trim((string)$m['base']) !== ''){
+                    return strtoupper(trim((string)$m['base']));
+                }
+            }
+        }
+        return "BTC";
     }
 ?>

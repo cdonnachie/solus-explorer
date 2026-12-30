@@ -16,6 +16,8 @@
   global $dbm;
   date_default_timezone_set($settings["timezone"]);
   $precision = (int)$settings["default_precision"];
+  // Priced-in currency for the captions below; "BTC" was hard-coded.
+  $mkt_base = marketBaseSymbol();
 
   global $csp_nonce;
   $csp_nonce = random_hex(8);
@@ -277,7 +279,7 @@
                 <p class="font-small h4-responsive mb-0 primary-text"><?php echo "BALANCE (MDAO)"; ?></p>
                 <?php endif; ?>
                 <div class="mb-2 col-12 pt-2 pr-0 text-right ">
-                  <span class="font-small pr-3 h6-responsive grey-text"><?php if($btc_visibile){ echo "BTC";}; ?></span>
+                  <span class="font-small pr-3 h6-responsive grey-text"><?php if($btc_visibile){ echo h($mkt_base);}; ?></span>
                   <span id="value" class="font-small font-up m-0 h6-responsive font-weight-bold dark-grey-text" <?php if($btc_visibile){ echo 'data-toggle="popover-hover"';}?> > <?php if($btc_visibile){ echo $btc_split->whole .".". $btc_split->fraction;}; ?></span>
                   <?php if ($btc_visibile) : ?>
                   <script nonce="<?php echo $csp_nonce;?>">
@@ -287,7 +289,7 @@
                         trigger: 'hover',
                         placement: 'bottom',
                         content: function () { 
-                          return '<div><div class="row"><div class="col font-small h6-responsive">BTC</div><div class="col font-small h6-responsive text-right"><b><?php echo $btc_split->whole;?>.<small><?php echo $btc_split->fraction;?></small></b></div></div><div class="row"><div class="col font-small h6-responsive">USD</div><div class="col font-small h6-responsive text-right"><b><?php echo $usd_split->whole;?>.<small><?php echo $usd_split->fraction;?></small></b></div></div><div class="row"><div class="col font-small h6-responsive">EUR</div><div class="col font-small h6-responsive text-right"><b><?php echo $eur_split->whole;?>.<small><?php echo $eur_split->fraction;?></small></b></div></div></div>'; 
+                          return '<div><div class="row"><div class="col font-small h6-responsive"><?php echo h($mkt_base); ?></div><div class="col font-small h6-responsive text-right"><b><?php echo $btc_split->whole;?>.<small><?php echo $btc_split->fraction;?></small></b></div></div><div class="row"><div class="col font-small h6-responsive">USD</div><div class="col font-small h6-responsive text-right"><b><?php echo $usd_split->whole;?>.<small><?php echo $usd_split->fraction;?></small></b></div></div><div class="row"><div class="col font-small h6-responsive">EUR</div><div class="col font-small h6-responsive text-right"><b><?php echo $eur_split->whole;?>.<small><?php echo $eur_split->fraction;?></small></b></div></div></div>'; 
                         }
                       });
                     })

@@ -60,7 +60,7 @@ Available when `load_markets` is true; otherwise the body is `not supported`.
 
 | Method | Response |
 |---|---|
-| `getmarketcapitalization/` (also `getmarketcapitalisation/`) | `{"timestamp", "currencies":{"BTC", "USD", "EUR"}}` |
+| `getmarketcapitalization/` (also `getmarketcapitalisation/`) | `{"timestamp", "currencies":{"<base>", "USD", "EUR"}}`. `<base>` is the currency the markets are priced in — `BTC` on a BTC-paired chain, `USDT` on a stablecoin-only one. |
 | `getmarketinfo/` | `{"timestamp", "max_price", "avg_price", "volume_base", "volume_coin", "percent_change", "metrics":[{"time","base","quote","latest","lowest_ask","highest_bid","percent_change","base_volume","quote_volume","exchange"}]}` |
 
 ## Assets (Ravencoin family)

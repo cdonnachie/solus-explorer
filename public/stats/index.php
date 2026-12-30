@@ -13,6 +13,8 @@
   global $dbm;
   date_default_timezone_set($settings["timezone"]);
   $precision = (int)$settings["default_precision"];
+  // Priced-in currency for the captions below; "BTC" was hard-coded.
+  $mkt_base = marketBaseSymbol();
   
   $chartFontSize = 9;
   $minGridDistance = 30;
@@ -348,7 +350,7 @@
             <div id="cprice" class="card w-100">
                 <div id="cprice-front" class="card card-body fading-front">
                     <div class="row primary-text">
-                        <div class="col-auto mr-auto"><span class="h6 h6-responsive">Coin Price (BTC)</span></div>
+                        <div class="col-auto mr-auto"><span class="h6 h6-responsive"><?php echo "Coin Price (".h($mkt_base).")"; ?></span></div>
                         <div class="col-auto"><span class="h6 h6-responsive fader" flips="cprice" title="Show description"><i class="far fa-question-circle"></i></div>
                     </div>
 
@@ -358,13 +360,13 @@
                             var chart = am4core.create("ac_cprice", am4charts.XYChart);
                             setChartDefaults(chart);
                             addDateAxis(chart);
-                            valueAxis = addValueAxis(chart, "Price (BTC)");
+                            valueAxis = addValueAxis(chart, "Price (<?php echo h($mkt_base); ?>)");
                             valueAxis.tooltip.fontSize = <?php echo $chartFontSize; ?>;
                             valueAxis.numberFormatter.numberFormat = "#.00000000";
                             valueAxis.adjustLabelPrecision = false;
                             valueAxis.extraTooltipPrecision = 0.00000001;
 
-                            lineSeries = addLineSeries(chart, "Price (BTC)", "vwap_btc", "", false, false, true);
+                            lineSeries = addLineSeries(chart, "Price (<?php echo h($mkt_base); ?>)", "vwap_btc", "", false, false, true);
                             lineSeries.tooltipText = "{name}: [bold]{valueY.value.formatNumber('#.00000000')}[/]";
                             lineSeries.connect = true;
                             lineSeries.legendSettings.valueText = "{valueY.close.formatNumber('#.00000000')}";
@@ -377,14 +379,14 @@
 
                 <div  id="cprice-back" class="card card-body light-gray-color fading-back">
                     <div class="row primary-text">
-                        <div class="col-auto mr-auto"><span class="h6 h6-responsive">Coin Price (BTC)</span></div>
+                        <div class="col-auto mr-auto"><span class="h6 h6-responsive"><?php echo "Coin Price (".h($mkt_base).")"; ?></span></div>
                         <div class="col-auto"><span class="h6 h6-responsive unfader" flips="cprice" title="Close description"><i class="far fa-times-circle text-danger"></i></div>
                     </div>
 
                     <div class="stats-chart scrollable pt-2">
                     <hr>
                         <p>This chart shows the price evolution of the coin over time.</p>
-                        <p>Reported value is a volume weighted average price in BTC. Data collected from the selected markets using this explorer API collector. <br>
+                        <p>Reported value is a volume weighted average price in <?php echo h($mkt_base); ?>. Data collected from the selected markets using this explorer API collector. <br>
                         This data may deviate from the ones provided by the market aggregators, such as CMC.</p>
                     </div>
                 </div>

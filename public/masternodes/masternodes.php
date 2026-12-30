@@ -15,6 +15,8 @@
   date_default_timezone_set($settings["timezone"]);
   $precision = (int)$settings["overview_precision"];
   $def_precision = (int)$settings["default_precision"];
+  // Priced-in currency for the captions below; "BTC" was hard-coded.
+  $mkt_base = marketBaseSymbol();
   if (isset($settings["masternode_caching_enabled"]) && $settings["masternode_caching_enabled"]){$ignore_cache = false;} else {$ignore_cache = true;}
   $stime = milliseconds();
   $gmc = ui_getMasternodeCount($ignore_cache);
@@ -156,7 +158,7 @@
                 <thead> 
                   <th class="text-center"></th>
                   <th class="text-right"><?php echo $settings["coin_symbol"]; ?></th>
-                  <th class="text-right">BTC</th>
+                  <th class="text-right"><?php echo h($mkt_base); ?></th>
                   <th class="text-right">USD</th>
                 </thead>
                 <tbody>

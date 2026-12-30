@@ -22,6 +22,8 @@
   date_default_timezone_set($settings["timezone"]);
   $precision = (int)$settings["overview_precision"];
   $def_precision = (int)$settings["default_precision"];
+  // Priced-in currency for the captions below; "BTC" was hard-coded.
+  $mkt_base = marketBaseSymbol();
 
   global $csp_nonce;
   $csp_nonce = random_hex(8);
@@ -450,7 +452,7 @@
 
                 <div class="col-md-9 col-9 text-right">
                   <h2 id="apText" class="ml-1 mt-3 h2-responsive mb-0 font-weight-bold <?php if (!$bcs) { echo "grey-text";} ?>"><?php echo $avp_split->whole.".".$avp_split->fraction; ?></h2>
-                  <p class="font-small h4-responsive primary-text">AVERAGE COIN PRICE (BTC)</p>
+                  <p class="font-small h4-responsive primary-text"><?php echo "AVERAGE COIN PRICE (".h($mkt_base).")"; ?></p>
                 </div>
               </div>
               <!--/.Card Data-->
