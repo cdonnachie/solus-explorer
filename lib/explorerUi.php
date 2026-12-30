@@ -2332,6 +2332,10 @@ use WebSocket\Exception;
                             case "nonkyc":
                                 return "https://nonkyc.io/market/".strtoupper($quote)."_".strtoupper($base);
                                 break;
+                            case "nestex":
+                                // coin first, as the ticker id is: /spot/RIN_USDT
+                                return "https://trade.nestex.one/spot/".strtoupper($quote)."_".strtoupper($base);
+                                break;
                             case "coinbase-pro":
                                 return "https://pro.coinbase.com/trade/".$quote."-".$base;
                                 break;

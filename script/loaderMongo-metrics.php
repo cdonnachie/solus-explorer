@@ -628,6 +628,13 @@
                                 array_push($market_metric->metrics,$mmetric);
                                 print("Done".PHP_EOL);
                             }
+                        } else if ($market["exchange"] == "nestex"){
+                            print(str_pad(" Collecting NestEx (".$market["base"].") metric...",60," "));
+                            $mmetric = mkt_getNestexv1Metrics($market["base"],$market["quote"]);
+                            if (!empty($mmetric)){
+                                array_push($market_metric->metrics,$mmetric);
+                                print("Done".PHP_EOL);
+                            }
                         }
                     }
                 }

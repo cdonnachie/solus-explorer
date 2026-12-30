@@ -2026,6 +2026,55 @@ use Decimal\Decimal;
 
 
 
+// ---- NestEx ----
+    // https://api.nestex.one/cg/tickers/RIN_USDT
+    // {"ticker_id":"RIN_USDT","name":"RinCoin","base_currency":"RIN","target_currency":"USDT",
+    //  "last_price":"0.000717330","base_volume":"43022.31350180","target_volume":"30.713258",
+    //  "bid":"0.000717280","ask":"0.000723560","high":"...","low":"...","oldltp24h":"0.00070720",
+    //  "decimals":"8","liquidity":"707.02"}
+    function mkt_getNestexv1Metrics($base, $quote){
+        $metric  = new stdClass();
+        $metric->exchange = "NestEx";
+        $metric->time = date("c");
+        $metric->base  = $base;
+        $metric->quote = $quote;
+        // NestEx names the two sides the OTHER WAY ROUND from a markets entry, and
+        // getting this backwards is silent rather than loud -- the page still draws,
+        // with a price per USDT and a volume in the wrong currency. In a markets entry
+        // "quote" is the coin and "base" is what it is priced in; NestEx calls the coin
+        // the BASE currency and what it is priced in the TARGET. So base_volume is the
+        // coin's own volume and lands on quote_volume, and target_volume is the paired
+        // currency's and lands on base_volume. VWAP weights on quote_volume, so an
+        // inverted pair here would skew every other market's contribution too.
+        // The ticker id is built coin-first, which is the same string the other
+        // getbysymbol-style venues want: RIN_USDT.
+        try {
+            $response = json_decode(file_get_contents("https://api.nestex.one/cg/tickers/".strtoupper($quote)."_".strtoupper($base)));
+        } catch (Exception $ex){
+        }
+        // An unknown pair answers 200 with {"success":false,"data":"Invalid parameter"},
+        // not a 404, and a real ticker carries no "success" key at all -- so the test is
+        // for the payload rather than for the status or for a success flag.
+        if (isset($response) && isset($response->last_price)){
+            $metric->latest = cmdec(@cdec($response->last_price));
+            // No percentage is published; oldltp24h is the price 24 hours ago. It is
+            // zero on a pair that has never traded, which would be a division by zero.
+            $metric->percent_change = (@cdec($response->oldltp24h) != 0)
+                ? cmdec(100*((@cdec($response->last_price)/@cdec($response->oldltp24h))-1))
+                : cmdec(0);
+            $metric->base_volume = cmdec(@cdec($response->target_volume));
+            $metric->quote_volume = cmdec(@cdec($response->base_volume));
+            $metric->lowest_ask = cmdec(@cdec($response->ask));
+            $metric->highest_bid = cmdec(@cdec($response->bid));
+        } else {
+            print(PHP_EOL . "Error: failed to request NestEx ticker" . PHP_EOL);
+            return null;
+        }
+
+        return $metric;
+    }
+
+
 // ---- XT.com ----
     // https://api.xt.com/data/api/v1/getTicker?market=btc_usdt
     // {"high":31900.41,"low":29330.78,"rate":-0.0531,"price":29951.18,"moneyVol":862450094.09664366,"coinVol":28357.587508,"ask":29951.18,"bid":29950.79,"askVol":0.561444,"bidVol":1.058625,"depthTime":1654164637416}

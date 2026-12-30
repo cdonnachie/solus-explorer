@@ -527,6 +527,13 @@ stablecoin instead, so the multiplier is about 1.00 and the USD figure is right:
 The `BTC` key in the API response then carries the stablecoin figure under the wrong
 name, which matters only to something reading `/api` directly.
 
+**NestEx names the sides the other way round.** Its `/cg/tickers` calls the coin the
+`base_currency` and what the coin is priced in the `target_currency`, which is the
+reverse of a `markets` entry, where `quote` is the coin. The adapter swaps them, so a
+`markets` entry is written the same way as for every other exchange — `"base" =>
+"USDT", "quote" => "<SYM>"`. Worth knowing only if you are reading the raw ticker
+alongside the explorer and wondering why the volumes look transposed.
+
 **Never list pairs in different currencies together.** VWAP sums `latest * quote_volume`
 across every market with no check on what currency `latest` is in, so a USDT pair and a
 DOGE pair average into one meaningless number. Pick one pairing currency.
@@ -536,8 +543,8 @@ DOGE pair average into one meaningless number. Pick one pairing currency.
 Exchange identifiers accepted by the loader: `coinbase-pro`, `binance`, `bittrex`,
 `bitfinex`, `bitforex`, `birake`, `coinex`, `coinsbit.io`, `crex24`, `deliondex`,
 `dex-trade`, `escodex`, `exchangeassets`, `exmo`, `finexbox`, `graviex`, `hitbtc`,
-`hotbit`, `huobi`, `kukoin`, `livecoin`, `mercatox`, `okex`, `poloniex`, `probit`,
-`nonkyc`, `quan2um`, `quantadex`, `southxchange`, `stex`, `tradeogre`,
+`hotbit`, `huobi`, `kukoin`, `livecoin`, `mercatox`, `nestex`, `okex`, `poloniex`,
+`probit`, `nonkyc`, `quan2um`, `quantadex`, `southxchange`, `stex`, `tradeogre`,
 `tradesatoshi`, `vcc`, `whitebit`, `xeggex`, `xt.com`. Many of these venues no longer exist; a dead
 market only produces an empty data point. `quantadex` and `escodex` use a websocket
 to `bitshares.openledger.info`.
