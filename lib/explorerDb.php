@@ -639,9 +639,9 @@ use Decimal\Decimal;
     function db_getChainMetricsByTimeRange($start_time,$end_time,$gte_start = false, $lte_end = true, $sort_asc = true){
         return mongo_getChainMetricsByTimeRange($start_time,$end_time,$gte_start, $lte_end, $sort_asc) ;
     }
-    function db_getChainMetricsHourlyAggregates($end_time, $hours)
+    function db_getChainMetricsHourlyAggregates($end_time, $hours, $algos = array())
     {
-        return mongo_getChainMetricsHourlyAggregates($end_time, $hours) ;
+        return mongo_getChainMetricsHourlyAggregates($end_time, $hours, $algos) ;
     }
     function db_getChainMetricsAggregatesByGranularity($from_time, $to_time, $granularity_sec = 3600)
     {

@@ -3663,10 +3663,36 @@ use Decimal\Decimal;
         return $cursor->toArray();
 
     }
-    function mongo_getChainMetricsHourlyAggregates($end_time, $hours){
+    /* $algos, when given, is one entry per proof-of-work algorithm:
+     *   ["key" => "x16rt", "inherit" => true]
+     * It adds an avgHashrate_<key> and an avgDifficulty_<key> to the group, so
+     * a chain mining with two gets a series each instead of one series that is
+     * secretly one of them.
+     *
+     * "inherit" marks the algorithm the plain metrics.hashrate and
+     * metrics.difficulty fields hold -- the daemon's -powalgo default, the only
+     * algorithm those fields have ever been. Its series therefore falls back to
+     * them on every row sampled before the per-algorithm fields existed, which
+     * is what makes its history complete from the first minute rather than
+     * starting today. The other algorithms have no history to inherit and begin
+     * when sampling does; $avg ignores the rows where they are missing. */
+    function mongo_getChainMetricsHourlyAggregates($end_time, $hours, $algos = array()){
         global $dbm;
         global $settings;
         $start_time = $end_time - $hours*3600 - ($end_time % 3600);
+
+        $algo_group = array();
+        foreach ($algos as $a){
+            if (!isset($a["key"]) || $a["key"] === "") { continue; }
+            $hfield = '$metrics.hashrate_'.$a["key"];
+            $dfield = '$metrics.difficulty_'.$a["key"];
+            $algo_group['avgHashrate_'.$a["key"]] = [ '$avg' =>
+                (isset($a["inherit"]) && $a["inherit"])
+                    ? [ '$ifNull' => [ $hfield, '$metrics.hashrate' ] ] : $hfield ];
+            $algo_group['avgDifficulty_'.$a["key"]] = [ '$avg' =>
+                (isset($a["inherit"]) && $a["inherit"])
+                    ? [ '$ifNull' => [ $dfield, '$metrics.difficulty' ] ] : $dfield ];
+        }
 
         $dbc = new MongoDB\Driver\Command([
             'aggregate' => 'CHAINMETRICS',
@@ -3691,7 +3717,7 @@ use Decimal\Decimal;
                         'avgDifficulty' => [ '$avg' => '$metrics.difficulty' ],    
                         'avgMasternodeCount' => [ '$avg' => '$metrics.masternode_count.total' ],
                         'avgMasternodeCountEnabled'   => [ '$avg' => '$metrics.masternode_count.enabled' ]
-                    ]
+                    ] + $algo_group
                 ],
                 ['$sort' => ['_id' => 1]]
             ],

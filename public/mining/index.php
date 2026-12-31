@@ -46,6 +46,51 @@
   $tt->stopTimer('getRpcBlockCount');
   if ($data->last_block->number < ($rpc_bc - $settings["maturity"]) || $rpc_bc == -1) { $bcs = false; } else { $bcs = true; }
 
+  /* One Hashrate & Difficulty chart per proof-of-work algorithm on a chain that
+     mines with more than one, because their hashrates are nowhere near the same
+     scale: Avian's MinotaurX runs around 12 kH/s against X16RT's 250 MH/s, so
+     plotting both against one linear axis draws MinotaurX flat along the bottom
+     and tells the reader nothing. One chart could only be made legible by lying
+     about one of them, and a chart per algorithm costs nothing but height.
+
+     A single-algorithm chain gets exactly the one chart it always had, built
+     from the same series and the same ids. */
+  $hd_charts = array();
+  if (isset($data->aggregates->algorithms) && count($data->aggregates->algorithms) > 0){
+      /* The tiles already worked out what SI prefix each algorithm's figures
+         want; the axis ticks use the same one, so a chart and the tile above it
+         cannot disagree about whether a number is megahashes or kilohashes. */
+      $hd_hr_dims = array();
+      $hd_df_dims = array();
+      if (isset($data->hashrate->algorithms)){
+          foreach ($data->hashrate->algorithms as $hd_a){ $hd_hr_dims[ui_AlgoMetricKey($hd_a->name)] = $hd_a->dimension; }
+      }
+      if (isset($data->difficulty->algorithms)){
+          foreach ($data->difficulty->algorithms as $hd_a){ $hd_df_dims[ui_AlgoMetricKey($hd_a->name)] = $hd_a->dimension; }
+      }
+      foreach ($data->aggregates->algorithms as $hd_a){
+          array_push($hd_charts, array(
+              "id"         => "lcHashrateDiff_".$hd_a->key,
+              "var"        => "hdChart_".$hd_a->key,
+              "title"      => $hd_a->name,
+              "inherited"  => (isset($hd_a->inherited) && $hd_a->inherited),
+              "hashrate"   => $hd_a->hashrate,
+              "difficulty" => $hd_a->difficulty,
+              "hr_dim"     => isset($hd_hr_dims[$hd_a->key]) ? $hd_hr_dims[$hd_a->key] : "",
+              "df_dim"     => isset($hd_df_dims[$hd_a->key]) ? $hd_df_dims[$hd_a->key] : ""));
+      }
+  } else {
+      array_push($hd_charts, array(
+          "id"         => "lcHashrateDiff",
+          "var"        => "hdChart",
+          "title"      => "",
+          "inherited"  => false,
+          "hashrate"   => $data->aggregates->hashrate,
+          "difficulty" => $data->aggregates->difficulty,
+          "hr_dim"     => $data->hashrate->dimension,
+          "df_dim"     => $data->difficulty->dimension));
+  }
+
   $tt->createTimer("include_header",1);
   include_once __DIR__ . '/../includes/header.php';
   $tt->stopTimer("include_header");
@@ -212,23 +257,29 @@
         <!--/.Grid row-->
 
         <!--Grid row-->
+          <?php foreach ($hd_charts as $hd_ix => $hd_c) { ?>
           <div class="row">
             <div class="col-md-12">
               <div class="card col-12 px-0 mb-4">
                 <div class="card-header card-header primary-color card-header-text py-2">
-                  <span class="h6 h6-responsive">Hashrate & Difficulty (Last 7 Days)<span>
+                  <span class="h6 h6-responsive">Hashrate &amp; Difficulty (Last 7 Days)<?php
+                    if ($hd_c["title"] !== "") {
+                      echo " &mdash; ".htmlspecialchars($hd_c["title"], ENT_QUOTES, "UTF-8");
+                    }
+                  ?><span>
                 </div>
                 <!--Card content-->
                 <div class="row my-0 pr-3 pl-3" style="min-height:336px;">
                   <div class="my-3 col-12 text-right">
-                    <div class="chart-container w-100 text-center p-0 m-0" id="hashdiffContainer" style="height:302px;">
-                      <canvas id="lcHashrateDiff"></canvas>
+                    <div class="chart-container w-100 text-center p-0 m-0" id="hashdiffContainer<?php echo $hd_ix == 0 ? "" : $hd_ix; ?>" style="height:302px;">
+                      <canvas id="<?php echo $hd_c["id"]; ?>"></canvas>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
           </div>
+          <?php } ?>
         <!--/.Grid row-->
 
         <!--Grid row-->
@@ -595,9 +646,11 @@
     let blocksTable;
     let minersTable;
 
-    // hashrate & difficulty chart
-    const ctxHd = document.getElementById('lcHashrateDiff').getContext('2d');
-    const hdChart = new Chart(ctxHd, {
+    // hashrate & difficulty chart -- one per proof-of-work algorithm; see the
+    // $hd_charts note at the top of this file for why they are not one chart
+    <?php foreach ($hd_charts as $hd_c) { ?>
+    const ctx_<?php echo $hd_c["var"]; ?> = document.getElementById('<?php echo $hd_c["id"]; ?>').getContext('2d');
+    const <?php echo $hd_c["var"]; ?> = new Chart(ctx_<?php echo $hd_c["var"]; ?>, {
       type: 'line',
       data: {
         spanGaps: true,
@@ -614,7 +667,7 @@
           fill: false,
           data: [
             <?php  
-              foreach ($data->aggregates->hashrate as $n=>$m){
+              foreach ($hd_c["hashrate"] as $n=>$m){
                 echo "'" . $m . "',";
               } 
             ?>
@@ -630,7 +683,7 @@
           fill: false,
           data: [
             <?php  
-              foreach ($data->aggregates->difficulty as $n=>$m){
+              foreach ($hd_c["difficulty"] as $n=>$m){
                 echo "'" . $m . "',";
               } 
             ?>
@@ -665,7 +718,7 @@
             ticks: {
               beginAtZero: true,
               callback: function(label, index, labels){
-                return normalizeToScale(label, '<?php echo $data->hashrate->dimension; ?>',1)+'<?php echo $data->hashrate->dimension; ?>';
+                return normalizeToScale(label, '<?php echo $hd_c["hr_dim"]; ?>',1)+'<?php echo $hd_c["hr_dim"]; ?>';
               }
             }
           },{
@@ -683,7 +736,7 @@
             ticks: {
               beginAtZero: true,
               callback: function(label, index, labels){
-                return normalizeToScale(label, '<?php echo $data->difficulty->dimension; ?>',1)+'<?php echo $data->difficulty->dimension; ?>';
+                return normalizeToScale(label, '<?php echo $hd_c["df_dim"]; ?>',1)+'<?php echo $hd_c["df_dim"]; ?>';
               }
             }
           }],
@@ -693,9 +746,9 @@
           callbacks: {
             label: function(tooltipItem, data) {
               if (tooltipItem.datasetIndex == 0){
-                var scale = '<?php echo $data->hashrate->dimension;?>';
+                var scale = '<?php echo $hd_c["hr_dim"];?>';
               } else if (tooltipItem.datasetIndex == 1){
-                var scale = '<?php echo $data->difficulty->dimension;?>';
+                var scale = '<?php echo $hd_c["df_dim"];?>';
               }
               var datasetLabel = data.datasets[tooltipItem.datasetIndex].label || '';
               return datasetLabel + '  ' + normalizeToScale(tooltipItem.yLabel, scale, 3) + scale;
@@ -704,6 +757,7 @@
         },
       },
     });
+    <?php } ?>
 
     // mining reward chart
     const ctxSc = document.getElementById('scMiningRewards').getContext('2d');

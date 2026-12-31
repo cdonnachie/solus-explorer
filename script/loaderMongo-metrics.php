@@ -682,10 +682,24 @@
     // collect chain metrics
         print("Collecting Chain Metrics".PHP_EOL);
         try {
+            /* One reading for both figures and for every algorithm. A chain
+               that mines with more than one answers getnetworkhashps and
+               getdifficulty for whichever its -powalgo names, so sampling those
+               alone wrote ONE algorithm's series under a name that claims to be
+               the chain's -- which is what the mining page's seven-day chart
+               has been drawing all along. Null on a single-algorithm chain,
+               which then samples exactly as it did before, with the same two
+               calls.
+
+               Read rather than ui_GetAlgoMiningInfo(): a sampler must not be
+               handed a memo. */
+            $algo_mi = ui_ReadAlgoMiningInfo();
+
             // hashrate
             print(str_pad(" Collecting HASHRATE mertic...",60," "));
             try {
-                $hr = @cdec(rpc_getnetworkhashps());
+                $hr = @cdec((!is_null($algo_mi) && !is_null($algo_mi->hashrate))
+                    ? $algo_mi->hashrate : rpc_getnetworkhashps());
                 $hr = cmdec($hr);
                 $chain_metric->metrics['hashrate'] = $hr;
                 print("Done".PHP_EOL);
@@ -694,10 +708,28 @@
             }
             // difficulty
             print(str_pad(" Collecting DIFFICULTY mertic...",60," "));
-            $dif = @cdec(rpc_getdifficulty());
+            $dif = @cdec((!is_null($algo_mi) && !is_null($algo_mi->difficulty))
+                ? $algo_mi->difficulty : rpc_getdifficulty());
             $dif = cmdec($dif);
             $chain_metric->metrics['difficulty'] = $dif;
             print("Done".PHP_EOL);
+            // per algorithm, on a multi-algorithm chain only
+            if (!is_null($algo_mi)){
+                print(str_pad(" Collecting PER-ALGORITHM metrics...",60," "));
+                foreach ($algo_mi->algorithms as $algo_row){
+                    $akey = ui_AlgoMetricKey($algo_row->name);
+                    $chain_metric->metrics['hashrate_'.$akey]   = cmdec(@cdec($algo_row->hashrate));
+                    $chain_metric->metrics['difficulty_'.$akey] = cmdec(@cdec($algo_row->difficulty));
+                }
+                /* Which algorithm the plain 'hashrate' and 'difficulty' above
+                   hold, written beside them so a reader of this series never
+                   has to assume it -- and so the day someone changes -powalgo,
+                   the series says where it turned instead of just bending. */
+                if (!is_null($algo_mi->default_algorithm)){
+                    $chain_metric->metrics['default_algo'] = ui_AlgoMetricKey($algo_mi->default_algorithm);
+                }
+                print("Done".PHP_EOL);
+            }
             // masternode count
             print(str_pad(" Collecting MASTERNODE_COUNT mertic...",60," "));
             $dummy = new stdClass();

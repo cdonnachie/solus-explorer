@@ -3063,11 +3063,39 @@ use WebSocket\Exception;
      * want it, and the page draws them side by side; one round trip now serves
      * four figures where the chain used to spend two on two. */
     function ui_GetAlgoMiningInfo(){
-        global $settings;
         static $asked = false;
         static $value = null;
         if ($asked) { return $value; }
         $asked = true;
+        $value = ui_ReadAlgoMiningInfo();
+        return $value;
+    }
+
+    /* The CHAINMETRICS field-name suffix for an algorithm: hashrate_x16rt,
+     * difficulty_minotaurx and so on.
+     *
+     * The daemon's own lowercase name, with anything that is not a letter, a
+     * digit or an underscore replaced. An algorithm name is operator input, and
+     * to MongoDB a field name containing a dot is a path into a nested document
+     * rather than a name -- so a chain whose operator wrote "X16R.v2" would
+     * otherwise write a field nobody could read back. One function because the
+     * sampler and the aggregation have to agree on the spelling exactly. */
+    function ui_AlgoMetricKey($name){
+        return preg_replace('/[^a-z0-9_]/', '_', strtolower(trim((string)$name)));
+    }
+
+    /* The reading itself, with no memo in front of it.
+     *
+     * A page wants one reading for the whole request and gets it through
+     * ui_GetAlgoMiningInfo(). A sampler wants a reading at the moment it asks,
+     * and a memo is the wrong thing to put in front of a sampler even where it
+     * would happen to be harmless -- the metrics loader runs once per
+     * invocation today, but a cached figure written to a time series as though
+     * it were measured now is the kind of fault that is invisible until the
+     * series is used to answer a question. */
+    function ui_ReadAlgoMiningInfo(){
+        global $settings;
+        $value = null;
 
         $names = ui_GetPowAlgoNames();
         if (count($names) < 2) { return $value; }
@@ -3659,9 +3687,48 @@ use WebSocket\Exception;
         $res->masternodecountenabled = array();
         $res->hashrate = array();
         $res->difficulty = array();
+        $res->algorithms = array();   // multi-algo chains only; empty everywhere else
+
+        /* A chain mining with more than one algorithm gets a hashrate and a
+           difficulty series per algorithm. The plain hashrate and difficulty
+           series stay exactly as they were, because something other than the
+           chart reads them, but on such a chain they are one algorithm's and
+           the chart stops drawing them.
+
+           "inherit" marks the algorithm those plain fields hold -- the daemon's
+           -powalgo default. Its per-algorithm series inherits them for every
+           hour sampled before the per-algorithm fields existed, so its history
+           is whole from the first hour the explorer ever recorded rather than
+           from today. That is not a convenience: those readings ARE that
+           algorithm's and always were, which is the whole fault being fixed.
+
+           When the default cannot be named -- the daemon is unreachable, or two
+           algorithms report the identical hashrate -- nothing inherits, and the
+           per-algorithm series then begin where sampling began. Guessing which
+           one to credit with seven days of history would be worse: it would put
+           one algorithm's work on another's chart. */
+        $algo_spec = array();
+        $algo_names = ui_GetPowAlgoNames();
+        if (count($algo_names) > 1){
+            $algo_info = ui_GetAlgoMiningInfo();
+            $default_key = (!is_null($algo_info) && !is_null($algo_info->default_algorithm))
+                ? ui_AlgoMetricKey($algo_info->default_algorithm) : null;
+            foreach ($algo_names as $algo_name){
+                $key = ui_AlgoMetricKey($algo_name);
+                if ($key === "") { continue; }
+                array_push($algo_spec, array("key" => $key, "inherit" => ($key === $default_key)));
+                $row = new stdClass();
+                $row->name = (string)$algo_name;
+                $row->key  = $key;
+                $row->inherited = ($key === $default_key);
+                $row->hashrate = array();
+                $row->difficulty = array();
+                array_push($res->algorithms, $row);
+            }
+        }
 
         $stime = milliseconds();
-        $mm = db_getChainMetricsHourlyAggregates($end_time, $hours);
+        $mm = db_getChainMetricsHourlyAggregates($end_time, $hours, $algo_spec);
         $res->qtime = milliseconds()-$stime;
         $since_time = $end_time - $hours*3600 - ($end_time % 3600);
 
@@ -3672,6 +3739,10 @@ use WebSocket\Exception;
             $res->masternodecountenabled[$i] = NAN;
             $res->hashrate[$i] = NAN;
             $res->difficulty[$i] = NAN;
+            foreach ($res->algorithms as $algo_row){
+                $algo_row->hashrate[$i] = NAN;
+                $algo_row->difficulty[$i] = NAN;
+            }
         }
         foreach($mm as $m){
             $i = array_search($m->_id->toDateTime()->format('M, d H:i'), $res->timestamps);
@@ -3679,7 +3750,16 @@ use WebSocket\Exception;
             $res->masternodecountenabled[$i] = floor($m->avgMasternodeCountEnabled);
             $res->hashrate[$i] = ($m->avgHashrate);
             $res->difficulty[$i] = ($m->avgDifficulty);
-
+            foreach ($res->algorithms as $algo_row){
+                /* An hour in which this algorithm found nothing to sample is
+                   left as NAN rather than written as zero. The chart spans
+                   gaps, and a zero would draw a cliff to the axis that reads
+                   as the algorithm having stopped. */
+                $hkey = 'avgHashrate_'.$algo_row->key;
+                $dkey = 'avgDifficulty_'.$algo_row->key;
+                if (isset($m->$hkey) && !is_null($m->$hkey)) { $algo_row->hashrate[$i] = ($m->$hkey); }
+                if (isset($m->$dkey) && !is_null($m->$dkey)) { $algo_row->difficulty[$i] = ($m->$dkey); }
+            }
         }
         return $res;
     }

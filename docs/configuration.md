@@ -232,12 +232,46 @@ dropped rather than published with a side missing, because a split that quietly 
 a side still reads as a complete picture, and that is a worse lie than the single
 figure it would have replaced.
 
-Two caveats worth knowing. The hashrates of two algorithms **do not sum** — they
-measure different work — so no total is shown anywhere, and the two numbers are not
-comparable to each other. And the **Hashrate & Difficulty (Last 7 Days)** chart on the
-mining page is still a single series: it is drawn from `CHAINMETRICS`, which the
-metrics loader samples with the single-figure call, so that chart shows the `-powalgo`
-algorithm alone.
+One caveat worth knowing: the hashrates of two algorithms **do not sum** — they measure
+different work — so no total is shown anywhere, and the two numbers are not comparable
+to each other.
+
+#### The seven-day chart
+
+The **Hashrate & Difficulty (Last 7 Days)** card on the mining page becomes one card per
+algorithm, each with its own axes. They are not one chart on purpose: Avian's MinotaurX
+runs around 12 kH/s against X16RT's 250 MH/s, so on a shared linear axis MinotaurX would
+lie flat along the bottom and say nothing. Each chart takes its SI prefix from the tile
+above it, so a chart and its tile cannot disagree about megahashes and kilohashes.
+
+The series come from new `CHAINMETRICS` fields the metrics loader writes on a
+multi-algorithm chain, beside the ones it always wrote:
+
+```
+metrics.hashrate, metrics.difficulty            the -powalgo algorithm, as before
+metrics.hashrate_<algo>, metrics.difficulty_<algo>
+metrics.default_algo                            which algorithm the plain fields hold
+```
+
+`<algo>` is the lowercased algorithm name with anything that is not a letter, a digit or
+an underscore replaced, since to MongoDB a dot in a field name is a path rather than a
+name. Sampling costs one `getmininginfo` call in place of the two calls it replaces.
+
+**The default algorithm's history is complete from the start.** Its series falls back to
+the plain `metrics.hashrate` and `metrics.difficulty` fields for every hour recorded
+before the per-algorithm fields existed — not as a convenience, but because those
+readings *are* that algorithm's and always were, which is the fault being fixed. The
+other algorithms have no history to inherit and their lines begin where sampling begins;
+on a seven-day rolling chart that resolves itself within a week.
+
+If the default cannot be named — the daemon is unreachable, or two algorithms report the
+identical hashrate — nothing inherits, and every line begins where sampling began.
+Crediting a guess with a week of history would put one algorithm's work on another's
+chart.
+
+The stats page's long-run Proof-of-Work charts are a different series again
+(`CHAINSTATS`, daily, with its own backfill in `script/backfillDifficulty.php`) and are
+**not** split per algorithm.
 
 ### Difficulty bands (`difficulty_bands`)
 
