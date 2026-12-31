@@ -146,6 +146,9 @@ mining cache's existing pass over the last 24 hours of blocks, so it costs no ex
 query; a configured algorithm that found no blocks in the window keeps its row at zero
 rather than disappearing, because an algorithm that has stalled is worth seeing.
 
+It also changes what the hashrate and difficulty figures mean, and is the only thing
+that does. See **Hashrate and difficulty per algorithm** below.
+
 ```php
 "pow_algos" => [
     "version_bit" => 16,
@@ -191,6 +194,50 @@ RPC call is made.
 
 If a block's version is missing and its era names more than one algorithm, nothing is
 shown for that block rather than a guess.
+
+#### Hashrate and difficulty per algorithm
+
+`getnetworkhashps` and `getdifficulty` each answer for **one** algorithm — whichever
+the daemon's `-powalgo` names, which on Avian defaults to `x16rt`. On a chain mining
+with two, both figures were therefore half the network reported as the whole of it,
+with nothing on the page saying which half. On Avian the two algorithms split blocks
+roughly evenly, so the hashrate tile was reporting one of two comparable halves.
+
+With more than one algorithm configured for right now, the explorer asks the daemon
+`getmininginfo` instead, which answers with every algorithm at once:
+
+```
+networkhashps, difficulty                 the -powalgo default
+networkhashps_<algo>, difficulty_<algo>   one pair per algorithm
+```
+
+The suffix is the daemon's own lowercase name for the algorithm, which is
+`strtolower()` of the name listed in `algos` above — Avian's internal names are
+`x16rt` and `minotaurx` against configured `X16RT` and `MinotaurX`. So the keys are
+derived from the names already configured and there is nothing new to set. **Spell
+the names in `algos` the way the daemon spells them**, case aside; a name that does
+not match a key is the same as the daemon not reporting it.
+
+The hashrate and difficulty tiles on the overview and mining pages then show a row per
+algorithm, badged in the same colours as the blocks list and the split card, instead of
+one unlabelled number. `/api/getnetworkhashps/` and `/api/getdifficulty/` gain an
+`algorithm` and an `algorithms` key, documented in [api.md](api.md). This costs one RPC
+call rather than two: `getmininginfo` carries all four figures, where the chain
+previously spent a round trip each on two of them.
+
+Nothing changes for a single-algorithm chain, and nothing changes when the daemon does
+not report the per-algorithm keys — a plain Bitcoin-derived daemon, or a dual-algorithm
+one before its fork activates. If any one expected key is missing the whole split is
+dropped rather than published with a side missing, because a split that quietly drops
+a side still reads as a complete picture, and that is a worse lie than the single
+figure it would have replaced.
+
+Two caveats worth knowing. The hashrates of two algorithms **do not sum** — they
+measure different work — so no total is shown anywhere, and the two numbers are not
+comparable to each other. And the **Hashrate & Difficulty (Last 7 Days)** chart on the
+mining page is still a single series: it is drawn from `CHAINMETRICS`, which the
+metrics loader samples with the single-figure call, so that chart shows the `-powalgo`
+algorithm alone.
 
 ### Difficulty bands (`difficulty_bands`)
 

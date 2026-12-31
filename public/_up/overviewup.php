@@ -84,6 +84,8 @@
     $result['hr']['whole'] = $nhr_split->whole;
     $result['hr']['fraction'] = $nhr_split->fraction;
     $result['hr']['dim'] = $nhr->dimension;
+    // Multi-algorithm chains only; an empty list leaves the tile's rows alone.
+    $result['hr']['algos'] = ui_AlgoRefreshRows($nhr);
 
 // Difficulty <- TODO: check whether to use rpc or db
     $nd = getDifficulty();
@@ -91,6 +93,7 @@
     $result['dif']['whole'] = $nd_split->whole;
     $result['dif']['fraction'] = $nd_split->fraction;
     $result['dif']['dim'] = $nd->dimension;
+    $result['dif']['algos'] = ui_AlgoRefreshRows($nd);
 
 // Masternode count
     if (isset($settings["show_pages"]["masternodes"]) && $settings["show_pages"]["masternodes"]){

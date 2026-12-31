@@ -26,8 +26,8 @@ the value.
 | Method | Parameters | Response |
 |---|---|---|
 | `getblockcount/` | `legacy` | `{"timestamp":…, "blockcount":278456}` |
-| `getdifficulty/` | `legacy` | `{"timestamp", "difficulty_raw", "difficulty_hr", "dimension"}` |
-| `getnetworkhashps/` | `legacy` | `{"timestamp", "hashrate_raw", "hashrate_hr", "dimension"}` |
+| `getdifficulty/` | `legacy` | `{"timestamp", "difficulty_raw", "difficulty_hr", "dimension"}`; on a multi-algorithm chain also `"algorithm"` and `"algorithms"` — see below |
+| `getnetworkhashps/` | `legacy` | `{"timestamp", "hashrate_raw", "hashrate_hr", "dimension"}`; on a multi-algorithm chain also `"algorithm"` and `"algorithms"` — see below |
 | `getconnectioncount/` | `legacy` | `{"timestamp", "total", "inbound", "outbound", "ipv4", "ipv6"}`. Counts public peers only; see `show_private_peers`. |
 | `getblockhash/` | `index` (required), `legacy` | `{"timestamp", "index", "hash", "block_time"}`; text `Error: Block Not Found` |
 | `getblock/` | `hash` or `index` | raw daemon `getblock` result |
@@ -35,6 +35,48 @@ the value.
 | `getrawtransaction/` | `txid` (required), `decode=1` | hex as `text/plain`, or the decoded transaction as JSON with `decode=1` |
 | `sendrawtransaction/` **POST** | `hex` (required), `allowhighfees=true` | daemon result; `{"error":{"code":101}}` when `hex` is missing, `102` when it is not hex |
 | `getaddnodelist/` | none | `text/plain`, one `addnode=ip:port` line per outbound peer. Peers on private ranges are omitted — they are unroutable from outside the operator's network anyway; see `show_private_peers`. |
+
+### Hashrate and difficulty on a multi-algorithm chain
+
+A daemon that mines with more than one proof-of-work algorithm answers
+`getnetworkhashps` and `getdifficulty` for **one** of them — whichever its
+`-powalgo` names, which on Avian defaults to `x16rt`. On such a chain
+`hashrate_raw`, `hashrate_hr` and `dimension` are therefore one algorithm's
+figure, not the network's, and nothing in the response used to say which.
+
+Those three keys keep their meaning and their place, so anything already reading
+them is unaffected. Two keys are added, and only when the explorer configures
+[`pow_algos`](configuration.md#proof-of-work-algorithms-pow_algos) with more than
+one algorithm for right now:
+
+- `algorithm` — which algorithm the three keys above belong to, or `null` when it
+  cannot be told apart (two algorithms reporting the identical figure).
+- `algorithms` — one entry per configured algorithm, in the configured order,
+  each `{"name", "hashrate_raw", "hashrate_hr", "dimension"}`. For
+  `getdifficulty/` the two value keys are `difficulty_raw` and `difficulty_hr`.
+
+```json
+{
+  "timestamp": 1798719295,
+  "hashrate_raw": 243108977.6152847,
+  "hashrate_hr": 243.109,
+  "dimension": "M",
+  "algorithm": "X16RT",
+  "algorithms": [
+    {"name": "X16RT",     "hashrate_raw": 243108977.6152847, "hashrate_hr": 243.109, "dimension": "M"},
+    {"name": "MinotaurX", "hashrate_raw": 12345.6,           "hashrate_hr": 12.346,  "dimension": "k"}
+  ]
+}
+```
+
+Both keys are absent on a single-algorithm chain, where there was never anything
+to disambiguate, and absent on a multi-algorithm chain whose daemon does not
+report per-algorithm figures — including a dual-algorithm daemon before its fork
+activates. `?legacy=1` is unchanged either way: one bare number, because a caller
+piping it into a graph cannot be handed a list.
+
+Note that the hashrates of two different algorithms do not add up to anything.
+They measure different work, so there is no total to report and none is offered.
 
 ## Supply and masternodes
 

@@ -447,6 +447,36 @@
         return $res->result;
     }
     /**
+	 * Performs a 'getmininginfo' jsonRCP request returns results as object
+	 *
+	 * A dual-algorithm daemon answers this with a hashrate and a difficulty per
+	 * algorithm alongside the single headline figures. Avian adds
+	 * networkhashps_x16rt, networkhashps_minotaurx, difficulty_x16rt and
+	 * difficulty_minotaurx once the dual-algo fork is active, and omits all four
+	 * before it. One call carries every figure the mining tiles need, which is
+	 * why ui_GetAlgoMiningInfo() prefers it to calling getnetworkhashps once per
+	 * algorithm -- on a chain with two algorithms that is one round trip instead
+	 * of four.
+	 *
+	 * The hashrate figures here are raw: settings["gethashps_multiplier"] is NOT
+	 * applied, unlike rpc_getnetworkhashps(). The caller applies it, because it
+	 * has to apply it to the per-algorithm values too.
+	 *
+	 * @return object
+	 */
+    function rpc_getmininginfo($is_fatal = false){
+        $res = new stdClass();
+        global $rpc;
+        $res = $rpc->getmininginfo();
+        if (!is_null($res->error)){
+            if ($is_fatal) {
+                throw new Exception(PHP_EOL."Fatal RPC Error (rpc_getmininginfo):" . $res->error->message.PHP_EOL);
+                die();
+            }
+        }
+        return $res->result;
+    }
+    /**
 	 * Performs a 'getdifficulty' jsonRCP request returns results as array
 	 *
 	 * @return array

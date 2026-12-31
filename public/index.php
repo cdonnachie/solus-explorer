@@ -211,10 +211,21 @@
                 </div>
 
                 <div class="col-md-9 col-9 text-right">
+                  <?php
+                    /* Two algorithms, two hashrates, neither of them the whole
+                       network. Empty string on a single-algorithm chain, which
+                       then draws exactly the tile it drew before. */
+                    $hr_algo_rows = ui_AlgoFigureRows($data->hashrate, "hrAlgo", "H/s", !$bcs);
+                  ?>
+                  <?php if ($hr_algo_rows !== "") { ?>
+                  <div class="mt-2 mb-0"><?php echo $hr_algo_rows; ?></div>
+                  <p class="font-small h4-responsive primary-text mb-2">HASHRATE</p>
+                  <?php } else { ?>
                   <h2 id="hrText" class="ml-1 mt-3 mb-0 h2-responsive font-weight-bold <?php if (!$bcs) { echo "grey-text";} ?>">
                     <?php echo $data->hashrate->value->whole."."; ?><small><?php echo $data->hashrate->value->fraction; ?></small>
                   </h2>
                   <p class="font-small h4-responsive primary-text"><?php echo "HASHRATE (<span id='hrDim'>".$data->hashrate->dimension."</span>H/s)"; ?></p>
+                  <?php } ?>
                 </div>
               </div>
               <!--/.Card Data-->
@@ -223,9 +234,17 @@
               <div class="row my-0 pr-3 pl-3">
                 <div class="mb-2 col-12 text-right">
                   <span class="font-small pr-3 h6-responsive grey-text "><?php echo "Difficulty"; ?></span>
+                  <?php
+                    /* Laid out along the line rather than stacked: this figure is
+                       a caption under the hashrate card, and a stack here would
+                       push the card out of step with the three beside it. */
+                    $df_algo_inline = ui_AlgoFigureInline($data->difficulty, "difAlgo", "", !$bcs);
+                  ?>
+                  <?php if ($df_algo_inline !== "") { echo $df_algo_inline; } else { ?>
                   <span id="difText" class="font-small font-up ml-0 h6-responsive font-weight-bold <?php if (!$bcs) { echo "grey-text";} else { echo "dark-grey-text"; } ?>">
                     <?php echo $data->difficulty->value->whole.".".$data->difficulty->value->fraction.$data->difficulty->dimension; ?>
                   </span>
+                  <?php } ?>
                 </div>
               </div>
               <!--/.Card content-->

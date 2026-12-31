@@ -756,7 +756,28 @@ use Decimal\Decimal;
         $hr->hashrate_raw = $nhr->hashrate;
         $hr->hashrate_hr = $nhr->value;
         $hr->dimension = $nhr->dimension;
+        /* Multi-algorithm chains only. getnetworkhashps answers for ONE
+           algorithm -- the daemon's -powalgo, which on Avian defaults to x16rt
+           -- so on a chain mining with two, the three keys above are half the
+           network reported as all of it. They keep their meaning and their
+           place for anything already reading them; "algorithm" names which
+           half they are, and "algorithms" carries every one. Both keys are
+           absent on a single-algorithm chain, where there was never anything
+           to disambiguate. */
+        if (isset($nhr->algorithms)){
+            $hr->algorithm = $nhr->algorithm;
+            $hr->algorithms = array();
+            foreach ($nhr->algorithms as $a){
+                array_push($hr->algorithms, array(
+                    "name"         => $a->name,
+                    "hashrate_raw" => $a->hashrate,
+                    "hashrate_hr"  => $a->value,
+                    "dimension"    => $a->dimension));
+            }
+        }
         if ($legacy){
+            /* One number, as it has always been. A caller piping this into a
+               graph cannot be handed a list without breaking it. */
             return $hr->hashrate_raw;
         } else{
             return json_encode($hr); 
@@ -769,6 +790,19 @@ use Decimal\Decimal;
         $nd->difficulty_raw = $ndif->difficulty;
         $nd->difficulty_hr = $ndif->value;
         $nd->dimension = $ndif->dimension;
+        /* Same shape, and the same reason, as getnetworkhashps above:
+           getdifficulty also answers for the -powalgo algorithm alone. */
+        if (isset($ndif->algorithms)){
+            $nd->algorithm = $ndif->algorithm;
+            $nd->algorithms = array();
+            foreach ($ndif->algorithms as $a){
+                array_push($nd->algorithms, array(
+                    "name"           => $a->name,
+                    "difficulty_raw" => $a->difficulty,
+                    "difficulty_hr"  => $a->value,
+                    "dimension"      => $a->dimension));
+            }
+        }
         if ($legacy){
             header('Content-Type: text/plain');
             return $nd->difficulty_raw;

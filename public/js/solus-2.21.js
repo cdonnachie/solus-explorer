@@ -216,6 +216,33 @@ function exportToCsv(url, filename, btn){
 }
 
 //   Page Update Scripts   //  
+// A chain that mines with more than one algorithm has a hashrate and a
+// difficulty per algorithm, and no single figure that is the network's. Those
+// chains render a row per algorithm in place of the one big number, with ids
+// numbered in the order the rows appear -- hrAlgo0Text, hrAlgo1Text and so on.
+// The refresh sends its rows in that same order, so writing row i into row i's
+// ids keeps a tile that looks live actually live. A single-algorithm chain
+// sends an empty list and these do nothing.
+function updateAlgoRows(prefix, rows, status){
+    if (!rows || !rows.length) { return; }
+    for (var i = 0; i < rows.length; i++){
+        var cell = $('#'+prefix+i+'Text');
+        if (status) { cell.removeClass('grey-text'); } else { cell.addClass('grey-text'); }
+        cell.html(rows[i].whole+".<small>"+rows[i].fraction+"</small>");
+        $('#'+prefix+i+'Dim').html(rows[i].dim);
+    }
+}
+// The inline form carries its dimension inside the one element, as the caption
+// it replaces does, so there is no separate span to write.
+function updateAlgoInline(prefix, rows, status){
+    if (!rows || !rows.length) { return; }
+    for (var i = 0; i < rows.length; i++){
+        var cell = $('#'+prefix+i+'Text');
+        if (status) { cell.removeClass("grey-text").addClass("dark-grey-text"); }
+        else { cell.removeClass("dark-grey-text").addClass("grey-text"); }
+        cell.html(rows[i].whole+"."+rows[i].fraction+rows[i].dim);
+    }
+}
 function updateOverview(host=''){
     $.ajax({
         url: host+'/_up/overviewup.php',
@@ -241,9 +268,15 @@ function updateOverview(host=''){
             if (data.ess.status) {$('#hrText').removeClass('grey-text');} else {$('#hrText').addClass('grey-text');}
             $('#hrText').html(data.hr.whole+".<small>"+data.hr.fraction+"</small>");
             $('#hrDim').html(data.hr.dim);
+            updateAlgoRows('hrAlgo', data.hr.algos, data.ess.status);
 
             if (data.ess.status) {$('#difText').removeClass("grey-text").addClass("dark-grey-text");} else {$('#difText').removeClass("dark-grey-text").addClass("grey-text");}
-            $('#meText').html(data.dif.whole+"."+data.dif.fraction+data.dif.dim);
+            // This wrote into #meText, the masternodes-enabled tile, which then
+            // overwrote it four lines down -- so the difficulty figure took its
+            // class from the refresh but never its value, and sat at whatever
+            // the page was built with until the next full load.
+            $('#difText').html(data.dif.whole+"."+data.dif.fraction+data.dif.dim);
+            updateAlgoInline('difAlgo', data.dif.algos, data.ess.status);
 
             if (data.ess.status) {$('#mtText').removeClass('grey-text');} else {$('#mtText').addClass('grey-text');}
             $('#mtText').html(data.mnc.total);

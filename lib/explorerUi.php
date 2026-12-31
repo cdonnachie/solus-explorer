@@ -2997,46 +2997,262 @@ use WebSocket\Exception;
             return true;
         }
     }
+    /* Scales a raw figure onto an SI prefix, so 243108977.6 reads as 243.109 M.
+     *
+     * getNetworkHashrate() and getDifficulty() each carried their own copy of
+     * this ladder. Two copies was already one more than the thing needs; adding
+     * a per-algorithm figure to each would have made it four, and four copies
+     * of a rounding rule drift apart. The thresholds, the division and the
+     * three decimal places are lifted unchanged from those copies, so every
+     * figure scales exactly as it did before.
+     *
+     * Returns {value, dimension}; dimension is "" below 1000. */
+    function ui_ScaleSi($n){
+        $res = new stdClass();
+        $units = array(
+            array(1000000000000000000000000, "Y"),
+            array(1000000000000000000000,    "Z"),
+            array(1000000000000000000,       "E"),
+            array(1000000000000000,          "P"),
+            array(1000000000000,             "T"),
+            array(1000000000,                "G"),
+            array(1000000,                   "M"),
+            array(1000,                      "k"),
+        );
+        foreach ($units as $unit){
+            if ($n >= $unit[0]){
+                $res->value = dflt(cdec($n)/$unit[0],3);
+                $res->dimension = $unit[1];
+                return $res;
+            }
+        }
+        $res->value = dflt(cdec($n),3);
+        $res->dimension = "";
+        return $res;
+    }
+
+    /* Hashrate and difficulty per proof-of-work algorithm, for a chain that
+     * mines with more than one of them.
+     *
+     * getnetworkhashps and getdifficulty each answer for ONE algorithm -- the
+     * one the daemon's -powalgo names, which on Avian defaults to x16rt. On a
+     * dual-algorithm chain that makes both of them a figure for half the
+     * network presented as the whole of it, and nothing on the page says which
+     * half. getmininginfo answers with every algorithm at once:
+     *
+     *   networkhashps, difficulty                     -- the -powalgo default
+     *   networkhashps_<algo>, difficulty_<algo>       -- one pair per algorithm
+     *
+     * The suffix is the daemon's own lowercase name for the algorithm, which is
+     * strtolower() of the name the operator already listed in
+     * settings["pow_algos"] -- Avian's POW_TYPE_NAMES are "x16rt" and
+     * "minotaurx" against configured "X16RT" and "MinotaurX". So the keys are
+     * derived from configuration that already exists and there is nothing new
+     * to set up.
+     *
+     * Returns null, and every caller then behaves exactly as it did before,
+     * when the chain names fewer than two algorithms for right now, when the
+     * daemon cannot be reached, or when any one of the expected keys is absent
+     * -- which is what a single-algorithm daemon and a dual-algorithm daemon
+     * before its fork both look like. Missing one algorithm is the whole answer
+     * going missing rather than one row of it: a split that quietly drops a
+     * side still reads as a complete picture, and would be a worse lie than the
+     * single figure it replaced.
+     *
+     * Memoised for the request. Both getNetworkHashrate() and getDifficulty()
+     * want it, and the page draws them side by side; one round trip now serves
+     * four figures where the chain used to spend two on two. */
+    function ui_GetAlgoMiningInfo(){
+        global $settings;
+        static $asked = false;
+        static $value = null;
+        if ($asked) { return $value; }
+        $asked = true;
+
+        $names = ui_GetPowAlgoNames();
+        if (count($names) < 2) { return $value; }
+
+        try {
+            $mi = rpc_getmininginfo();
+        } catch (Exception $ex) {
+            return $value;
+        }
+        if (!is_object($mi)) { return $value; }
+
+        /* gethashps_multiplier scales what the daemon reports, so it has to
+           scale the per-algorithm figures too -- otherwise the parts would not
+           add up to anything like the whole on a chain that needs it. */
+        $mult = isset($settings["gethashps_multiplier"]) ? $settings["gethashps_multiplier"] : 1;
+        $rows = array();
+        foreach ($names as $name){
+            $hkey = "networkhashps_".strtolower((string)$name);
+            $dkey = "difficulty_".strtolower((string)$name);
+            if (!isset($mi->$hkey) || !isset($mi->$dkey)) { return $value; }
+            $row = new stdClass();
+            $row->name = (string)$name;
+            $row->hashrate = $mi->$hkey * $mult;
+            $row->difficulty = $mi->$dkey;
+            array_push($rows, $row);
+        }
+
+        $res = new stdClass();
+        $res->algorithms = $rows;
+        $res->hashrate   = isset($mi->networkhashps) ? $mi->networkhashps * $mult : null;
+        $res->difficulty = isset($mi->difficulty) ? $mi->difficulty : null;
+
+        /* Which algorithm the unlabelled headline figure belongs to. The daemon
+           computes networkhashps and networkhashps_<default> with the same call
+           and the same arguments, so for the default algorithm the two are the
+           same double, bit for bit. That makes the match a fact rather than a
+           guess -- and it stays right if the operator points -powalgo at the
+           other algorithm, which no amount of hard-coding "x16rt" would.
+           If two algorithms report the identical hashrate the match says
+           nothing, because then it genuinely cannot tell which one it is. */
+        $res->default_algorithm = null;
+        $matched = array();
+        if (!is_null($res->hashrate)){
+            foreach ($rows as $row){
+                if ($row->hashrate === $res->hashrate) { array_push($matched, $row->name); }
+            }
+        }
+        if (count($matched) == 1) { $res->default_algorithm = $matched[0]; }
+
+        $value = $res;
+        return $value;
+    }
+
+    /* Copies the per-algorithm rows of a getNetworkHashrate() or getDifficulty()
+     * result onto a cache entry, split into whole and fraction the same way the
+     * headline figure is, so a template renders a row exactly as it renders the
+     * big number above it.
+     *
+     * Does nothing at all on a single-algorithm chain, so the cache built there
+     * holds the same keys it held before. A cache written by an older version
+     * simply has no rows, and every template tests for them before drawing. */
+    function ui_CacheAlgoRows($entry, $figure){
+        if (!isset($figure->algorithms)) { return; }
+        $entry->algorithm = $figure->algorithm;
+        $entry->algorithms = array();
+        foreach ($figure->algorithms as $a){
+            $row = new stdClass();
+            $row->name = $a->name;
+            $row->value = splitFloat($a->value,3,3);
+            $row->dimension = $a->dimension;
+            array_push($entry->algorithms, $row);
+        }
+    }
+
+    /* The per-algorithm rows of a hashrate or difficulty cache entry, stacked,
+     * to stand where the single big number stands on a one-algorithm chain.
+     * Returns "" when the entry has no rows, and the caller then draws exactly
+     * what it drew before.
+     *
+     * Each row wears the badge colour its algorithm wears in the blocks list
+     * and in the 24-hour split, so the three places on the site that name an
+     * algorithm name it the same way.
+     *
+     * $id_prefix gives the value and dimension spans stable ids -- hrAlgo0Text,
+     * hrAlgo0Dim, hrAlgo1Text and so on -- because the overview page refreshes
+     * its tiles in place. Without ids the rows would show the figures the page
+     * was built with and then quietly stop moving, which is worse than a figure
+     * that is merely stale: it looks live. */
+    function ui_AlgoFigureRows($entry, $id_prefix, $unit = "", $grey = false){
+        if (!isset($entry->algorithms) || count($entry->algorithms) == 0) { return ""; }
+        $grey_cls = $grey ? " grey-text" : "";
+        $out = "";
+        $ix = 0;
+        foreach ($entry->algorithms as $row){
+            $name = htmlspecialchars((string)$row->name, ENT_QUOTES, "UTF-8");
+            $cls  = ui_GetPowAlgoBadgeClass((string)$row->name);
+            $out .= "<div class='d-flex justify-content-end align-items-baseline algo-figure'>"
+                 .  "<span class='badge ".$cls." mr-2'>".$name."</span>"
+                 .  "<span id='".$id_prefix.$ix."Text' class='h4-responsive font-weight-bold".$grey_cls."'>"
+                 .  htmlspecialchars((string)$row->value->whole, ENT_QUOTES, "UTF-8")
+                 .  ".<small>".htmlspecialchars((string)$row->value->fraction, ENT_QUOTES, "UTF-8")."</small>"
+                 .  "</span>"
+                 .  "<span class='font-small primary-text ml-1'><span id='".$id_prefix.$ix."Dim'>"
+                 .  htmlspecialchars((string)$row->dimension, ENT_QUOTES, "UTF-8")."</span>".$unit."</span>"
+                 .  "</div>";
+            $ix++;
+        }
+        return $out;
+    }
+
+    /* The same rows laid out along one line, for the places that carry a figure
+     * as a caption rather than as the subject of a card -- the difficulty line
+     * under the overview's hashrate card, where a stack would push the card out
+     * of step with the three beside it. Same ids, same badges, same "" when
+     * there is nothing to show. */
+    function ui_AlgoFigureInline($entry, $id_prefix, $unit = "", $grey = false){
+        if (!isset($entry->algorithms) || count($entry->algorithms) == 0) { return ""; }
+        $grey_cls = $grey ? "grey-text" : "dark-grey-text";
+        $out = "";
+        $ix = 0;
+        foreach ($entry->algorithms as $row){
+            $name = htmlspecialchars((string)$row->name, ENT_QUOTES, "UTF-8");
+            $cls  = ui_GetPowAlgoBadgeClass((string)$row->name);
+            $out .= "<span class='text-nowrap ml-2 algo-figure-inline'>"
+                 .  "<span class='badge ".$cls." mr-1'>".$name."</span>"
+                 .  "<span id='".$id_prefix.$ix."Text' class='font-small font-up h6-responsive font-weight-bold ".$grey_cls."'>"
+                 .  htmlspecialchars((string)$row->value->whole, ENT_QUOTES, "UTF-8")
+                 .  ".".htmlspecialchars((string)$row->value->fraction, ENT_QUOTES, "UTF-8")
+                 /* The dimension sits in the text rather than in a span of its
+                    own, exactly as the single-figure caption it replaces does.
+                    A nested span would not survive the refresh: the script
+                    rewrites the outer element's contents, which would take the
+                    inner one with it and leave the unit missing from then on. */
+                 .  htmlspecialchars((string)$row->dimension, ENT_QUOTES, "UTF-8").$unit
+                 .  "</span></span>";
+            $ix++;
+        }
+        return $out;
+    }
+
+    /* The per-algorithm rows as the overview's refresh sends them: the same
+     * whole/fraction/dim triple the headline figure is sent as, in the order
+     * ui_AlgoFigureRows() drew them, so the browser can write row i back into
+     * the ids that renderer gave row i. Empty array when there are no rows, and
+     * the script then leaves the tile alone. */
+    function ui_AlgoRefreshRows($figure){
+        $out = array();
+        if (!isset($figure->algorithms)) { return $out; }
+        foreach ($figure->algorithms as $a){
+            $split = splitFloat($a->value,3,3);
+            array_push($out, array(
+                "whole"    => $split->whole,
+                "fraction" => $split->fraction,
+                "dim"      => $a->dimension));
+        }
+        return $out;
+    }
+
     function getNetworkHashrate(){
         $res = new stdClass();
         try{
-            $nhr = rpc_getnetworkhashps();
-            if ($nhr >= 1000000000000000000000000) {
-                $res->hashrate = $nhr;
-                $res->value = dflt(cdec($nhr)/1000000000000000000000000,3);
-                $res->dimension = "Y";
-            } else if ($nhr >= 1000000000000000000000) {
-                $res->hashrate = $nhr;
-                $res->value = dflt(cdec($nhr)/1000000000000000000000,3);
-                $res->dimension = "Z";
-            } else if ($nhr >= 1000000000000000000) {
-                $res->hashrate = $nhr;
-                $res->value = dflt(cdec($nhr)/1000000000000000000,3);
-                $res->dimension = "E";
-            } else if ($nhr >= 1000000000000000) {
-                $res->hashrate = $nhr;
-                $res->value = dflt(cdec($nhr)/1000000000000000,3);
-                $res->dimension = "P";
-            } else if ($nhr >= 1000000000000) {
-                $res->hashrate = $nhr;
-                $res->value = dflt(cdec($nhr)/1000000000000,3);
-                $res->dimension = "T";
-            } else if ($nhr >= 1000000000) {
-                $res->hashrate = $nhr;
-                $res->value = dflt(cdec($nhr)/1000000000,3);
-                $res->dimension = "G";
-            } else if ($nhr >= 1000000) {
-                $res->hashrate = $nhr;
-                $res->value = dflt(cdec($nhr)/1000000,3);
-                $res->dimension = "M";
-            } else if ($nhr >= 1000) {
-                $res->hashrate = $nhr;
-                $res->value = dflt(cdec($nhr)/1000,3);
-                $res->dimension = "k";
-            } else {
-                $res->hashrate = $nhr;
-                $res->value = dflt(cdec($nhr),3);
-                $res->dimension = "";
+            $algo = ui_GetAlgoMiningInfo();
+            /* getmininginfo has already answered with the number
+               getnetworkhashps would return, so asking again would buy a second
+               round trip and the same figure. */
+            $nhr = (!is_null($algo) && !is_null($algo->hashrate)) ? $algo->hashrate : rpc_getnetworkhashps();
+            $si = ui_ScaleSi($nhr);
+            $res->hashrate = $nhr;
+            $res->value = $si->value;
+            $res->dimension = $si->dimension;
+            if (!is_null($algo)){
+                /* Only ever set on a multi-algorithm chain, so every caller
+                   that does not know about algorithms sees exactly the object
+                   it saw before. */
+                $res->algorithm = $algo->default_algorithm;
+                $res->algorithms = array();
+                foreach ($algo->algorithms as $row){
+                    $asi = ui_ScaleSi($row->hashrate);
+                    $a = new stdClass();
+                    $a->name = $row->name;
+                    $a->hashrate = $row->hashrate;
+                    $a->value = $asi->value;
+                    $a->dimension = $asi->dimension;
+                    array_push($res->algorithms, $a);
+                }
             }
         } catch (Exception $ex) {
             $res->hashrate = "---";
@@ -3048,43 +3264,24 @@ use WebSocket\Exception;
     function getDifficulty(){
         $res = new stdClass();
         try{
-            $nd = rpc_getdifficulty();
-            if ($nd >= 1000000000000000000000000) {
-                $res->difficulty = $nd;
-                $res->value = dflt(cdec($nd)/1000000000000000000000000,3);
-                $res->dimension = "Y";
-            } else if ($nd >= 1000000000000000000000) {
-                $res->difficulty = $nd;
-                $res->value = dflt(cdec($nd)/1000000000000000000000,3);
-                $res->dimension = "Z";
-            } else if ($nd >= 1000000000000000000) {
-                $res->difficulty = $nd;
-                $res->value = dflt(cdec($nd)/1000000000000000000,3);
-                $res->dimension = "E";
-            } else if ($nd >= 1000000000000000) {
-                $res->difficulty = $nd;
-                $res->value = dflt(cdec($nd)/1000000000000000,3);
-                $res->dimension = "P";
-            } else if ($nd >= 1000000000000) {
-                $res->difficulty = $nd;
-                $res->value = dflt(cdec($nd)/1000000000000,3);
-                $res->dimension = "T";
-            } else if ($nd >= 1000000000) {
-                $res->difficulty = $nd;
-                $res->value = dflt(cdec($nd)/1000000000,3);
-                $res->dimension = "G";
-            } else if ($nd >= 1000000) {
-                $res->difficulty = $nd;
-                $res->value = dflt(cdec($nd)/1000000,3);
-                $res->dimension = "M";
-            } else if ($nd >= 1000) {
-                $res->difficulty = $nd;
-                $res->value = dflt(cdec($nd)/1000,3);
-                $res->dimension = "k";
-            } else {
-                $res->difficulty = $nd;
-                $res->value = dflt(cdec($nd),3);
-                $res->dimension = "";
+            $algo = ui_GetAlgoMiningInfo();
+            $nd = (!is_null($algo) && !is_null($algo->difficulty)) ? $algo->difficulty : rpc_getdifficulty();
+            $si = ui_ScaleSi($nd);
+            $res->difficulty = $nd;
+            $res->value = $si->value;
+            $res->dimension = $si->dimension;
+            if (!is_null($algo)){
+                $res->algorithm = $algo->default_algorithm;
+                $res->algorithms = array();
+                foreach ($algo->algorithms as $row){
+                    $asi = ui_ScaleSi($row->difficulty);
+                    $a = new stdClass();
+                    $a->name = $row->name;
+                    $a->difficulty = $row->difficulty;
+                    $a->value = $asi->value;
+                    $a->dimension = $asi->dimension;
+                    array_push($res->algorithms, $a);
+                }
             }
         } catch (Exception $ex) {
             $res->difficulty = "---";
@@ -5022,11 +5219,13 @@ use WebSocket\Exception;
             $hr = getNetworkHashrate();
             $cache->hashrate->value = splitFloat($hr->value,3,3);
             $cache->hashrate->dimension = $hr->dimension;
+            ui_CacheAlgoRows($cache->hashrate, $hr);
 
             $cache->difficulty = new stdClass();
             $diff = getDifficulty();
             $cache->difficulty->value = splitFloat($diff->value,3,3);
             $cache->difficulty->dimension = $diff->dimension;
+            ui_CacheAlgoRows($cache->difficulty, $diff);
 
             $etime = $db_block[0]->block_time_sec;
              
@@ -5467,6 +5666,7 @@ use WebSocket\Exception;
             $ut->stopTimer("getNetworkHashrate");
             $cache->hashrate->value = splitFloat($hr->value,3,3);
             $cache->hashrate->dimension = $hr->dimension;
+            ui_CacheAlgoRows($cache->hashrate, $hr);
 
             $cache->difficulty = new stdClass();
             $ut->createTimer("getDifficulty",1);
@@ -5474,6 +5674,7 @@ use WebSocket\Exception;
             $ut->stopTimer("getDifficulty");
             $cache->difficulty->value = splitFloat($diff->value,3,3);
             $cache->difficulty->dimension = $diff->dimension;
+            ui_CacheAlgoRows($cache->difficulty, $diff);
             
             $cache->counts = new stdClass();
             if (isset($settings["show_pages"]["masternodes"]) && $settings["show_pages"]["masternodes"]){

@@ -298,6 +298,23 @@
                   <td class="td-sm text-center px-2" style="width: 10rem;">(string)</td>
                   <td class="td-sm default-category px-2">Dimension of 'difficulty_hr' according to SI standard: <br>k = kilo, M = mega, G = giga, T = tera, P = peta, E = exa, Z = zetta and Y = yotta.</td>
                 </tr>
+                <?php
+                  /* Only on a chain configured with more than one algorithm:
+                     the two keys below are not returned anywhere else, and an
+                     API page listing keys its own explorer never sends is a
+                     page that cannot be trusted on the ones it does. */
+                  if (count(ui_GetPowAlgoNames()) > 1) { ?>
+                <tr class="text-left">
+                  <td class="td-sm text-nowrap px-2" style="width: 10rem;">algorithm</td>
+                  <td class="td-sm text-center px-2" style="width: 10rem;">(string)</td>
+                  <td class="td-sm default-category px-2">This chain mines with more than one proof-of-work algorithm, and the daemon reports 'difficulty_raw' above for just one of them. Names which one, or null when it cannot be told apart.</td>
+                </tr>
+                <tr class="text-left">
+                  <td class="td-sm text-nowrap px-2" style="width: 10rem;">algorithms</td>
+                  <td class="td-sm text-center px-2" style="width: 10rem;">(array)</td>
+                  <td class="td-sm default-category px-2">One entry per algorithm, in configured order, each with 'name', 'difficulty_raw', 'difficulty_hr' and 'dimension'.<br>Note that figures for different algorithms do not add up to a total: they measure different work.</td>
+                </tr>
+                <?php } ?>
               </table>
             </div>
 
@@ -376,6 +393,23 @@
                   <td class="td-sm text-center px-2" style="width: 10rem;">(string)</td>
                   <td class="td-sm default-category px-2">Dimension of 'hashrate_hr' according to SI standard: <br>k = kilo, M = mega, G = giga, T = tera, P = peta, E = exa, Z = zetta and Y = yotta.</td>
                 </tr>
+                <?php
+                  /* Only on a chain configured with more than one algorithm:
+                     the two keys below are not returned anywhere else, and an
+                     API page listing keys its own explorer never sends is a
+                     page that cannot be trusted on the ones it does. */
+                  if (count(ui_GetPowAlgoNames()) > 1) { ?>
+                <tr class="text-left">
+                  <td class="td-sm text-nowrap px-2" style="width: 10rem;">algorithm</td>
+                  <td class="td-sm text-center px-2" style="width: 10rem;">(string)</td>
+                  <td class="td-sm default-category px-2">This chain mines with more than one proof-of-work algorithm, and the daemon reports 'hashrate_raw' above for just one of them. Names which one, or null when it cannot be told apart.</td>
+                </tr>
+                <tr class="text-left">
+                  <td class="td-sm text-nowrap px-2" style="width: 10rem;">algorithms</td>
+                  <td class="td-sm text-center px-2" style="width: 10rem;">(array)</td>
+                  <td class="td-sm default-category px-2">One entry per algorithm, in configured order, each with 'name', 'hashrate_raw', 'hashrate_hr' and 'dimension'.<br>Note that figures for different algorithms do not add up to a total: they measure different work.</td>
+                </tr>
+                <?php } ?>
               </table>
             </div>
 

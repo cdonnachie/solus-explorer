@@ -144,10 +144,22 @@
                     </div>
 
                     <div class="col-md-9 col-9 text-right">
+                    <?php
+                      /* A chain mining with two algorithms has two hashrates and
+                         no single one of them is "the" network hashrate, so the
+                         tile carries both. Empty on every other chain, which then
+                         draws the one big number it always drew. */
+                      $hr_algo_rows = ui_AlgoFigureRows($data->hashrate, "hrAlgo", "H/s", !$bcs);
+                    ?>
+                    <?php if ($hr_algo_rows !== "") { ?>
+                    <div class="mt-2 mb-0"><?php echo $hr_algo_rows; ?></div>
+                    <p class="font-small h4-responsive primary-text mb-2">HASHRATE</p>
+                    <?php } else { ?>
                     <h2 id="hrText" class="ml-1 mt-3 mb-0 h2-responsive font-weight-bold <?php if (!$bcs) { echo "grey-text";} ?>">
                       <?php echo $data->hashrate->value->whole."."; ?><small><?php echo $data->hashrate->value->fraction; ?></small>
                     </h2>
                     <p class="font-small h4-responsive primary-text"><?php echo "HASHRATE (<span id='hrDim'>".$data->hashrate->dimension."</span>H/s)"; ?></p>
+                    <?php } ?>
                     </div>
                   </div>
                   <!--/.Card Data-->
@@ -169,6 +181,16 @@
                   </div>
 
                   <div class="col-md-9 col-9 text-right">
+                    <?php
+                      /* Difficulty is per algorithm too: getdifficulty answers for
+                         whichever one -powalgo names, so one number here was half
+                         the picture beside a hashrate that was the other half. */
+                      $df_algo_rows = ui_AlgoFigureRows($data->difficulty, "difAlgo", "", !$bcs);
+                    ?>
+                    <?php if ($df_algo_rows !== "") { ?>
+                    <div class="mt-2 mb-0"><?php echo $df_algo_rows; ?></div>
+                    <p class="font-small h4-responsive primary-text mb-2">DIFFICULTY</p>
+                    <?php } else { ?>
                     <h2 id="difText" class="ml-1 mt-3 mb-0 h2-responsive font-weight-bold <?php if (!$bcs) { echo "grey-text";} ?>">
                       <?php echo $data->difficulty->value->whole."."; ?><small><?php echo $data->difficulty->value->fraction; ?></small>
                     </h2>
@@ -176,6 +198,7 @@
                       $dimension = empty($data->difficulty->dimension) ? "" : "(".$data->difficulty->dimension.")";
                       echo "DIFFICULTY <span id='difDim'>".$dimension."</span>"; 
                       ?></p>
+                    <?php } ?>
                   </div>
                 </div>
                 <!--/.Card Data-->
