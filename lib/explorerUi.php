@@ -3125,25 +3125,35 @@ use WebSocket\Exception;
 
         $res = new stdClass();
         $res->algorithms = $rows;
-        $res->hashrate   = isset($mi->networkhashps) ? $mi->networkhashps * $mult : null;
-        $res->difficulty = isset($mi->difficulty) ? $mi->difficulty : null;
 
-        /* Which algorithm the unlabelled headline figure belongs to. The daemon
-           computes networkhashps and networkhashps_<default> with the same call
-           and the same arguments, so for the default algorithm the two are the
-           same double, bit for bit. That makes the match a fact rather than a
-           guess -- and it stays right if the operator points -powalgo at the
-           other algorithm, which no amount of hard-coding "x16rt" would.
-           If two algorithms report the identical hashrate the match says
+        /* Which algorithm the daemon's own unlabelled figures belong to -- the
+           -powalgo default -- decided on difficulty, never on hashrate.
+
+           getmininginfo's "difficulty" is GetDifficulty(powType): a direct read
+           of the chainstate for one algorithm, with no window and no smoothing,
+           so it equals that algorithm's difficulty_<name> exactly, bit for bit,
+           on every build that reports both.
+
+           Its "networkhashps" cannot do this job, though it looks as if it can.
+           It is an estimate over a short window, and how that window is walked
+           differs between daemon builds: on Avian 0.5.0.6 the headline comes
+           back about 11% under networkhashps_x16rt on a node whose -powalgo IS
+           x16rt, because the walk is not filtered by algorithm and so divides
+           one algorithm's work by a span containing the other's blocks. Matching
+           on it therefore named no algorithm at all, and the default algorithm's
+           chart inherited nothing and drew empty. A figure that happens to be
+           equal on the build you read the source of is not an identifier.
+
+           If two algorithms report the identical difficulty the match says
            nothing, because then it genuinely cannot tell which one it is. */
         $res->default_algorithm = null;
-        $matched = array();
-        if (!is_null($res->hashrate)){
+        if (isset($mi->difficulty)){
+            $matched = array();
             foreach ($rows as $row){
-                if ($row->hashrate === $res->hashrate) { array_push($matched, $row->name); }
+                if ((float)$row->difficulty === (float)$mi->difficulty) { array_push($matched, $row->name); }
             }
+            if (count($matched) == 1) { $res->default_algorithm = $matched[0]; }
         }
-        if (count($matched) == 1) { $res->default_algorithm = $matched[0]; }
 
         $value = $res;
         return $value;
@@ -3258,10 +3268,15 @@ use WebSocket\Exception;
         $res = new stdClass();
         try{
             $algo = ui_GetAlgoMiningInfo();
-            /* getmininginfo has already answered with the number
-               getnetworkhashps would return, so asking again would buy a second
-               round trip and the same figure. */
-            $nhr = (!is_null($algo) && !is_null($algo->hashrate)) ? $algo->hashrate : rpc_getnetworkhashps();
+            /* The headline figure is getnetworkhashps, exactly as it always
+               was. getmininginfo reports a "networkhashps" too, and reading it
+               here would save a round trip, but on some daemon builds it is a
+               different estimator over a differently-walked window -- so taking
+               it would quietly change what this number means, and what the
+               metrics series built from it means, in an upgrade that claimed
+               only to add per-algorithm figures beside it. The extra round trip
+               is the price of the figure not moving under the reader. */
+            $nhr = rpc_getnetworkhashps();
             $si = ui_ScaleSi($nhr);
             $res->hashrate = $nhr;
             $res->value = $si->value;
@@ -3293,7 +3308,10 @@ use WebSocket\Exception;
         $res = new stdClass();
         try{
             $algo = ui_GetAlgoMiningInfo();
-            $nd = (!is_null($algo) && !is_null($algo->difficulty)) ? $algo->difficulty : rpc_getdifficulty();
+            /* getdifficulty, for the same reason getNetworkHashrate above keeps
+               getnetworkhashps: the headline figure is not the place to change
+               an estimator. */
+            $nd = rpc_getdifficulty();
             $si = ui_ScaleSi($nd);
             $res->difficulty = $nd;
             $res->value = $si->value;

@@ -221,9 +221,15 @@ not match a key is the same as the daemon not reporting it.
 The hashrate and difficulty tiles on the overview and mining pages then show a row per
 algorithm, badged in the same colours as the blocks list and the split card, instead of
 one unlabelled number. `/api/getnetworkhashps/` and `/api/getdifficulty/` gain an
-`algorithm` and an `algorithms` key, documented in [api.md](api.md). This costs one RPC
-call rather than two: `getmininginfo` carries all four figures, where the chain
-previously spent a round trip each on two of them.
+`algorithm` and an `algorithms` key, documented in [api.md](api.md).
+
+The unlabelled headline figure beside them is still `getnetworkhashps` and
+`getdifficulty`, exactly what it has always been, so a multi-algorithm chain spends
+`getmininginfo` *on top of* its usual two calls rather than instead of them. Reading the
+headline out of `getmininginfo` would save that round trip, and an earlier version did,
+but its `networkhashps` is not dependably the same number — see **Which algorithm the
+plain figures belong to** below. A headline that changes estimator on an upgrade is a
+worse bargain than a round trip.
 
 Nothing changes for a single-algorithm chain, and nothing changes when the daemon does
 not report the per-algorithm keys — a plain Bitcoin-derived daemon, or a dual-algorithm
@@ -235,6 +241,24 @@ figure it would have replaced.
 One caveat worth knowing: the hashrates of two algorithms **do not sum** — they measure
 different work — so no total is shown anywhere, and the two numbers are not comparable
 to each other.
+
+#### Which algorithm the plain figures belong to
+
+The explorer works out which algorithm the daemon's unlabelled figures belong to by
+comparing the headline **difficulty** against each `difficulty_<algo>`. That value is a
+direct read of the chainstate for one algorithm, with no window and no smoothing, so it
+equals its own per-algorithm key exactly on every build that reports both.
+
+It deliberately does not compare hashrates, though they look like they would do the same
+job. `networkhashps` is an estimate over a short window, and how that window is walked
+varies between daemon builds: Avian 0.5.0.6 reports a headline around 11% below
+`networkhashps_x16rt` on a node whose `-powalgo` **is** `x16rt`, because its walk is not
+filtered by algorithm and so divides one algorithm's work by a span containing the
+other's blocks. A figure that is only equal on the build you happened to read the source
+of cannot identify anything, and matching on it named no algorithm at all.
+
+If two algorithms report the identical difficulty, or the daemon cannot be reached,
+nothing is named — and nothing then inherits the history described below.
 
 #### The seven-day chart
 
@@ -255,7 +279,9 @@ metrics.default_algo                            which algorithm the plain fields
 
 `<algo>` is the lowercased algorithm name with anything that is not a letter, a digit or
 an underscore replaced, since to MongoDB a dot in a field name is a path rather than a
-name. Sampling costs one `getmininginfo` call in place of the two calls it replaces.
+name. Sampling adds one `getmininginfo` call to the two the loader already made; the
+plain fields keep coming from `getnetworkhashps` and `getdifficulty` so that a row
+written today stays comparable with every row above it.
 
 **The default algorithm's history is complete from the start.** Its series falls back to
 the plain `metrics.hashrate` and `metrics.difficulty` fields for every hour recorded
@@ -265,7 +291,7 @@ other algorithms have no history to inherit and their lines begin where sampling
 on a seven-day rolling chart that resolves itself within a week.
 
 If the default cannot be named — the daemon is unreachable, or two algorithms report the
-identical hashrate — nothing inherits, and every line begins where sampling began.
+identical difficulty — nothing inherits, and every line begins where sampling began.
 Crediting a guess with a week of history would put one algorithm's work on another's
 chart.
 

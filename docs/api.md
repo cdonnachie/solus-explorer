@@ -50,7 +50,9 @@ them is unaffected. Two keys are added, and only when the explorer configures
 one algorithm for right now:
 
 - `algorithm` — which algorithm the three keys above belong to, or `null` when it
-  cannot be told apart (two algorithms reporting the identical figure).
+  cannot be told apart. It is decided by matching the daemon's headline difficulty
+  against each algorithm's own, which is an exact chainstate value; `null` means two
+  algorithms report the identical difficulty, or the daemon could not be asked.
 - `algorithms` — one entry per configured algorithm, in the configured order,
   each `{"name", "hashrate_raw", "hashrate_hr", "dimension"}`. For
   `getdifficulty/` the two value keys are `difficulty_raw` and `difficulty_hr`.
@@ -68,6 +70,12 @@ one algorithm for right now:
   ]
 }
 ```
+
+`hashrate_raw` comes from `getnetworkhashps` while the `algorithms` entries come from
+`getmininginfo`, so the headline and the entry for `algorithm` are the same algorithm's
+figure but need not be byte-identical: they are separate estimates, and some daemon
+builds compute them over different windows. Treat the match as naming the algorithm, not
+as an arithmetic identity.
 
 Both keys are absent on a single-algorithm chain, where there was never anything
 to disambiguate, and absent on a multi-algorithm chain whose daemon does not

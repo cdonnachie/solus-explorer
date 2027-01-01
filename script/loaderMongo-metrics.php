@@ -698,8 +698,10 @@
             // hashrate
             print(str_pad(" Collecting HASHRATE mertic...",60," "));
             try {
-                $hr = @cdec((!is_null($algo_mi) && !is_null($algo_mi->hashrate))
-                    ? $algo_mi->hashrate : rpc_getnetworkhashps());
+                /* getnetworkhashps, unchanged: this series has held that
+                   figure for its whole life and a row written from a different
+                   estimator would not be comparable with the rows above it. */
+                $hr = @cdec(rpc_getnetworkhashps());
                 $hr = cmdec($hr);
                 $chain_metric->metrics['hashrate'] = $hr;
                 print("Done".PHP_EOL);
@@ -708,8 +710,7 @@
             }
             // difficulty
             print(str_pad(" Collecting DIFFICULTY mertic...",60," "));
-            $dif = @cdec((!is_null($algo_mi) && !is_null($algo_mi->difficulty))
-                ? $algo_mi->difficulty : rpc_getdifficulty());
+            $dif = @cdec(rpc_getdifficulty());
             $dif = cmdec($dif);
             $chain_metric->metrics['difficulty'] = $dif;
             print("Done".PHP_EOL);
