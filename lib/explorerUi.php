@@ -2464,7 +2464,7 @@ use WebSocket\Exception;
             return;
         }
         $inner = !empty($img)
-            ? '<img class="p-0 m-0" src="'.$settings["explorer_address"].'/'.ltrim($img, '/').'" height="'.$height.'" alt="'.htmlspecialchars($name ?: $label).'" loading="lazy">'
+            ? '<img class="p-0 m-0" src="'.htmlspecialchars($settings["explorer_address"].'/'.ltrim($img, '/')).'" height="'.htmlspecialchars($height).'" alt="'.htmlspecialchars($name ?: $label).'" loading="lazy">'
             : htmlspecialchars($name);
         echo '<div class="col '.$col.'">';
         echo '<p class="pl-2 m-0 py-0">'.htmlspecialchars($label).'</p>';

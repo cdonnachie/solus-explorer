@@ -197,7 +197,11 @@
           <?php foreach (["hosting_ref" => "col-6 pr-0 mr-0", "wallet_ref" => "col-6 pl-2 ml-0"] as $ref_key => $ref_col) {
             $ref = $settings[$ref_key] ?? [];
             if (!empty($ref)) {
-              ui_RenderMenuBadge($ref["text"] ?? "", $ref["name"] ?? "", $ref["href"] ?? "", $ref["img_src"] ?? "", "18px", $ref_col);
+              /* "height" is optional and applies to the image only, so a ref
+                 that sets no image is unaffected by it. 18px suits a square
+                 mark; a wider lockup with words in it needs more than that
+                 before the words stop being a smudge. */
+              ui_RenderMenuBadge($ref["text"] ?? "", $ref["name"] ?? "", $ref["href"] ?? "", $ref["img_src"] ?? "", $ref["height"] ?? "18px", $ref_col);
             }
           } ?>
         </div>

@@ -156,7 +156,7 @@
         "custom_links"      => [            // ["icon" => "fas fa-link", "text" => "Testnet explorer", "href" => "https://..."]
         ],
         "show_menu_reflinks" => false,      // sponsor badges in the menu
-        "hosting_ref"       => [],          // ["name" => ..., "img_src" => "/img/...", "href" => "https://...", "text" => "Hosted by"]
+        "hosting_ref"       => [],          // ["name" => ..., "img_src" => "/img/...", "href" => "https://...", "text" => "Hosted by", "height" => "18px"]
         "wallet_ref"        => [],          // same shape as hosting_ref
         "operator_name"     => "",          // who runs this explorer: side menu badge and meta author
         "operator_url"      => "",
