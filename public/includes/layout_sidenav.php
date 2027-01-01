@@ -194,16 +194,27 @@
         <?php endif; ?>
         <?php if (!empty($settings["show_menu_reflinks"]) && (!empty($settings["hosting_ref"]) || !empty($settings["wallet_ref"]))) : ?>
         <div class="row align-items-end">
-          <?php foreach (["hosting_ref" => "col-6 pr-0 mr-0", "wallet_ref" => "col-6 pl-2 ml-0"] as $ref_key => $ref_col) {
-            $ref = $settings[$ref_key] ?? [];
-            if (!empty($ref)) {
-              /* "height" is optional and applies to the image only, so a ref
-                 that sets no image is unaffected by it. 18px suits a square
-                 mark; a wider lockup with words in it needs more than that
-                 before the words stop being a smudge. */
-              ui_RenderMenuBadge($ref["text"] ?? "", $ref["name"] ?? "", $ref["href"] ?? "", $ref["img_src"] ?? "", $ref["height"] ?? "18px", $ref_col);
+          <?php
+            /* Two refs share the row. One on its own takes the whole of it:
+               a half-width column clamps a wide mark to half the menu and the
+               browser clips whatever will not fit, which costs the last letter
+               of a lockup with words in it while the other half of the row is
+               empty. */
+            $ref_pair = !empty($settings["hosting_ref"]) && !empty($settings["wallet_ref"]);
+            $ref_cols = $ref_pair
+                ? ["hosting_ref" => "col-6 pr-0 mr-0", "wallet_ref" => "col-6 pl-2 ml-0"]
+                : ["hosting_ref" => "col-12 pr-0 mr-0", "wallet_ref" => "col-12 pr-0 mr-0"];
+            foreach ($ref_cols as $ref_key => $ref_col) {
+              $ref = $settings[$ref_key] ?? [];
+              if (!empty($ref)) {
+                /* "height" is optional and applies to the image only, so a ref
+                   that sets no image is unaffected by it. 18px suits a square
+                   mark; a wider lockup with words in it needs more than that
+                   before the words stop being a smudge. */
+                ui_RenderMenuBadge($ref["text"] ?? "", $ref["name"] ?? "", $ref["href"] ?? "", $ref["img_src"] ?? "", $ref["height"] ?? "18px", $ref_col);
+              }
             }
-          } ?>
+          ?>
         </div>
         <?php endif; ?>          
       </div> 
